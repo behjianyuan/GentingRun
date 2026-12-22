@@ -2,6 +2,8 @@
 
 A browser driving game on the real road from Genting Sempah, through Gohtong Jaya, to Genting Highlands: about 18 km, finishing just over 1,000 m higher than it starts, built from open map and elevation data.
 
+**[Play it in your browser](https://behjianyuan.github.io/GentingRun/)**
+
 ![First World Hotel in the game](docs/first-world-hotel.jpg)
 
 ![The toll at Genting Highlands Entry](docs/toll.jpg)

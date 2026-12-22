@@ -1,6 +1,9 @@
 name: Publish to GitHub Pages
-# Manual only for now: run it from the Actions tab once Pages is set to "GitHub Actions" in Settings.
-on: workflow_dispatch
+# Every push to main is tested, built and published.
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+concurrency: { group: pages, cancel-in-progress: true }
 permissions: { contents: read, pages: write, id-token: write }
 jobs:
   deploy:
