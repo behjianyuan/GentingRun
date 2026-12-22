@@ -1,0 +1,151 @@
+import { CARS, CarSpec, torque } from './cars';
+import { angDiff, clamp, Path } from './path';
+
+export interface Controls { throttle: number; brake: number; steer: number } // steer: -1 left .. 1 right
+export const ROAD_HALF = 4.4, BARRIER = ROAD_HALF + 0.75;
+
+const H = 0.52, G = 9.81, RW = 0.31, MU = 0.98, CDA = 0.62;
+export const IDLE = 800;
+/** Full pedal is firm, everyday braking rather than an emergency stop. */
+const PEDAL = 0.55;
+const maxLock = (wb: number, v: number) => Math.min(0.6, Math.atan((wb * MU * G * 1.05) / Math.max(1, v * v)) + 0.05);
+
+/** Dynamic bicycle model: tyre slip, weight transfer, hill gravity and an automatic gearbox. */
+export class Car {
+  x = 0; y = 0; z = 0; psi = 0; vx = 0; vy = 0; r = 0;
+  s = 0; lat = 0; grade = 0; steer = 0; ax = 0; ay = 0;
+  gear = 1; rpm = IDLE; reverse = false; slip = 0; throttle = 0; braking = false; impact = 0;
+  private shift = 0; private sinceShift = 9;
+  /** Top speed in m/s: the published figure, or where power meets drag if none is published. */
+  readonly vmax: number; private cda = CDA;
+  constructor(readonly path: Path, readonly spec: CarSpec = CARS[0]) {
+    let v = 20; while (v < 62 && spec.hp * 745.7 * spec.eff > (0.5 * 1.2 * CDA * v * v + 0.013 * spec.kg * G) * v) v += 0.1;
+    // Published top speeds imply how slippery the car is: trim drag where the default would fall short.
+    if (spec.top) { const t = spec.top / 3.6; this.cda = Math.min(CDA, ((spec.hp * 745.7 * spec.eff * 0.93) / t - 0.013 * spec.kg * G) / (0.6 * t * t)); }
+    this.vmax = spec.top ? spec.top / 3.6 : Math.min(v, 58);
+  }
+
+  place(s: number, lat = -1.8) {
+    const p = this.path.at(s);
+    Object.assign(this, { s, lat, psi: p.psi, x: p.x - Math.sin(p.psi) * lat, z: p.z + Math.cos(p.psi) * lat, y: p.y, grade: p.grade, vx: 0, vy: 0, r: 0, steer: 0, ax: 0, ay: 0, gear: 1, rpm: IDLE, reverse: false, slip: 0, impact: 0 });
+  }
+  get kmh() { return Math.abs(this.vx) * 3.6; }
+
+  update(dt: number, c: Controls) {
+    const n = Math.max(1, Math.ceil(dt / (1 / 240)));
+    this.impact = 0;
+    for (let i = 0; i < n; i++) this.step(dt / n, c);
+  }
+
+  /** Updates rpm and gear; returns the overall ratio from engine to wheels. */
+  private gearbox(dt: number, th: number) {
+    const c = this.spec, wheel = (Math.abs(this.vx) / RW) * 9.549; this.sinceShift += dt; this.shift = Math.max(0, this.shift - dt);
+    if (this.reverse) { this.gear = 1; this.rpm += (clamp(wheel * 13, IDLE, 3500) - this.rpm) * Math.min(1, dt * 8); return 13; }
+    if (c.box === 'ev') { // motor drives the wheels directly; the engine note follows demand
+      this.gear = 1; const want = th < 0.05 ? IDLE : 1300 + th * 2700 + Math.abs(this.vx) * 32; this.rpm += (Math.min(want, c.redline) - this.rpm) * Math.min(1, dt * 2.2); return c.final;
+    }
+    if (c.box === 'cvt') { // hold the engine where it makes the power being asked for
+      this.gear = 1; const want = 1250 + th ** 1.3 * (c.hpRpm - 1250) * clamp(0.72 + Math.abs(this.vx) / 70, 0, 1);
+      const ratio = clamp(want / Math.max(wheel * c.final, 1), c.gears[1], c.gears[0]), target = Math.max(wheel * ratio * c.final, IDLE + th * 1500);
+      this.rpm += (Math.min(target, c.redline) - this.rpm) * Math.min(1, dt * 5); return ratio * c.final;
+    }
+    const g = c.gears, n = this.gear, now = wheel * g[n - 1] * c.final;
+    this.rpm += (clamp(now, IDLE + th * 1500 * clamp(1 - now / 3200, 0, 1), c.redline + 50) - this.rpm) * Math.min(1, dt * 14);
+    if (this.sinceShift > 0.6) {
+      const up = Math.min(c.redline - 250, 1900 + th * (c.redline - 2150) + Math.max(0, this.grade) * 9000); // holds low gears on the climb
+      const t = c.box === 'dct' ? 0.08 : 0.2;
+      if (n < g.length && now > up) { this.gear++; this.sinceShift = 0; this.shift = t; }
+      else if (n > 1 && ((now * g[n - 2]) / g[n - 1] < up * 0.86 || now < 1200)) { this.gear--; this.sinceShift = 0; this.shift = t; }
+    }
+    return g[this.gear - 1] * c.final;
+  }
+
+  private step(dt: number, c: Controls) {
+    const { kg: M, wb: L, eff } = this.spec, A = L * 0.42, B = L * 0.58, IZ = M * 1.42;
+    let th = clamp(c.throttle, 0, 1), br = clamp(c.brake, 0, 1);
+    if (br > 0.1 && th < 0.1 && this.vx < 0.4) this.reverse = true;
+    if (th > 0.1 && this.vx > -0.4) this.reverse = false;
+    if (this.reverse) [th, br] = [br * 0.6, th];
+    this.throttle = th; this.braking = br > 0.05;
+
+    // Steering: road wheels move at a finite rate and full lock is only available slowly.
+    const v = Math.abs(this.vx), lock = maxLock(L, v);
+    this.steer += clamp(c.steer * lock - this.steer, -1.9 * dt, 1.9 * dt);
+
+    const ratio = this.gearbox(dt, th), cosG = 1 / Math.hypot(1, this.grade), sinG = this.grade * cosG;
+    const along = Math.cos(angDiff(this.psi, this.path.at(this.s).psi));
+    const W = M * G * cosG, shiftW = (M * (this.ax + G * sinG * along) * H) / L;
+    const Fzf = Math.max(800, (W * B) / L - shiftW), Fzr = Math.max(800, (W * A) / L + shiftW);
+
+    // Below the converter's coupling speed the engine sits higher in its rev range than the wheels alone would allow.
+    const engine = this.spec.box === 'ev' ? v / RW * 9.549 * ratio : Math.max(this.rpm, 1500);
+    let drive = this.shift > 0 ? 0 : (th * torque(this.spec, engine) * ratio * eff) / RW;
+    drive *= clamp((this.vmax - this.vx) * 1.2, 0, 1);
+    if (th < 0.05 && v > 2) drive -= (0.006 * this.rpm * Math.min(ratio, 14)) / RW; // engine braking
+    if (this.reverse) drive = -drive;
+    const dir = Math.sign(this.vx) || 0, bf = br * PEDAL * W;
+    const Fxf = clamp(drive - dir * bf * 0.65, -Fzf * MU * 0.97, Fzf * MU * 0.92), Fxr = clamp(-dir * bf * 0.35, -Fzr * MU * 0.8, Fzr * MU * 0.8);
+
+    let Fyf = 0, Fyr = 0, af = 0, ar = 0;
+    if (v > 0.5) {
+      const d = this.vx >= 0 ? 1 : -1;
+      af = Math.atan2(this.vy + A * this.r, v) - this.steer * d; ar = Math.atan2(this.vy - B * this.r, v);
+      const tyre = (al: number, Fz: number, Fx: number) => -Math.sqrt(Math.max(0.08, 1 - (Fx / (Fz * MU)) ** 2)) * Fz * MU * Math.sin(1.35 * Math.atan(9 * al));
+      Fyf = tyre(af, Fzf, Fxf); Fyr = tyre(ar, Fzr, Fxr) * 1.06;
+    }
+    this.slip = v > 3 ? clamp((Math.max(Math.abs(af), Math.abs(ar)) - 0.09) * 7, 0, 1) : 0;
+
+    const cs = Math.cos(this.steer), sn = Math.sin(this.steer);
+    const resist = 0.6 * this.cda * this.vx * v + dir * 0.013 * W;
+    const ax = (Fxf * cs - Fyf * sn + Fxr - resist) / M - G * sinG * along;
+    const ay = (Fyf * cs + Fxf * sn + Fyr) / M;
+    let nvx = this.vx + (ax + this.vy * this.r) * dt;
+    // Brakes and auto-hold bring the car to rest instead of oscillating around zero.
+    if ((br > 0.05 || th < 0.05) && v < 0.6 && !(this.reverse && th > 0)) nvx = 0;
+    this.vy += (ay - this.vx * this.r) * dt;
+    this.r += ((A * (Fyf * cs + Fxf * sn) - B * Fyr) / IZ) * dt;
+    // Below walking pace tyre slip is ill-defined, so blend to pure rolling geometry.
+    const k = clamp((6 - v) / 4, 0, 1);
+    if (k > 0) { const kr = (this.vx * Math.tan(this.steer)) / L; this.r += (kr - this.r) * k; this.vy += (kr * B - this.vy) * k; }
+    this.ax += ((nvx - this.vx) / dt - this.ax) * Math.min(1, dt * 8);
+    this.ay += (this.vx * this.r - this.ay) * Math.min(1, dt * 8);
+    this.vx = nvx; this.psi += this.r * dt;
+    this.x += (this.vx * Math.cos(this.psi) - this.vy * Math.sin(this.psi)) * dt;
+    this.z += (this.vx * Math.sin(this.psi) + this.vy * Math.cos(this.psi)) * dt;
+    this.contact(dt);
+  }
+
+  private contact(dt: number) {
+    const t = this.path.track(this.x, this.z, this.s); this.s = t.s; this.lat = t.lat;
+    const p = this.path.at(this.s), e = angDiff(this.psi, p.psi);
+    this.y = p.y; this.grade = p.grade;
+    const lim = BARRIER - (this.spec.w / 2) * Math.abs(Math.cos(e)) - (this.spec.l / 2 - 0.1) * Math.abs(Math.sin(e)), side = Math.sign(this.lat), over = Math.abs(this.lat) - lim;
+    if (over > 0) {
+      this.x += Math.sin(p.psi) * side * over; this.z -= Math.cos(p.psi) * side * over; this.lat -= side * over;
+      // Split velocity into along-barrier and into-barrier parts.
+      let va = this.vx * Math.cos(e) - this.vy * Math.sin(e), vn = this.vx * Math.sin(e) + this.vy * Math.cos(e);
+      const hit = vn * side;
+      if (hit > 0) {
+        this.impact = Math.max(this.impact, hit);
+        va -= Math.sign(va) * Math.min(Math.abs(va), hit * 0.45); vn = -0.15 * vn;
+        this.r += -this.r * 0.4 - clamp(e, -0.5, 0.5) * Math.min(1, hit) * 0.5;
+      }
+      va -= Math.sign(va) * Math.min(Math.abs(va), 2.5 * dt);
+      this.vx = va * Math.cos(e) + vn * Math.sin(e); this.vy = -va * Math.sin(e) + vn * Math.cos(e);
+    }
+    // The two ends of the drive are closed off.
+    if ((this.s <= 0.5 && this.vx * Math.cos(e) < 0) || (this.s >= this.path.length - 0.5 && this.vx * Math.cos(e) > 0)) { this.vx = this.vy = 0; }
+  }
+}
+
+/** Simple driver used for the attract mode and for automated full-route tests. */
+export function autopilot(car: Car, comfort = 4.2, vmax = 22): Controls {
+  const p = car.path, v = Math.max(0, car.vx);
+  let target = vmax;
+  for (let d = 0; d < 130; d += 4) { const k = Math.abs(p.at(car.s + d).curv); target = Math.min(target, Math.sqrt(comfort / Math.max(k, 1e-3) + 2 * 1.9 * Math.max(0, d - 6))); }
+  const look = 5 + v * 0.55, q = p.at(car.s + look), lane = -1.2;
+  const dx = q.x - Math.sin(q.psi) * lane - car.x, dz = q.z + Math.cos(q.psi) * lane - car.z;
+  const al = angDiff(Math.atan2(dz, dx), car.psi), want = Math.atan((2 * car.spec.wb * Math.sin(al)) / Math.hypot(dx, dz));
+  const lock = maxLock(car.spec.wb, v), e = target - v;
+  return { steer: clamp(want / lock, -1, 1), throttle: clamp(e * 0.5 + 0.25, 0, 1) * (e > -0.5 ? 1 : 0), brake: clamp(-e * 0.35 - 0.1, 0, 1) };
+}

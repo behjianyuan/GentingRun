@@ -1,0 +1,38 @@
+# Genting Run
+
+A browser driving game on the real road from Genting Sempah, through Gohtong Jaya, to Genting Highlands: about 18 km and 1,080 m of climbing, built from open map and elevation data.
+
+![First World Hotel in the game](docs/first-world-hotel.jpg)
+
+## Play locally
+
+```
+npm install
+npm run dev
+```
+
+| | PC | Phone |
+|---|---|---|
+| Accelerate | W or Up | Gas, right side |
+| Brake, then reverse | S or Down | Brake, right side |
+| Steer | A, D or Left, Right | Arrow buttons, left side |
+
+R puts the car back on the road, M mutes, Esc returns to the menu.
+
+## How it works
+
+- `tools/` turns OpenStreetMap roads and buildings plus open elevation tiles into `public/data`. To rebuild: `node tools/fetch-osm.mjs`, `node tools/fetch-elevation.mjs`, `npm run data`.
+- `src/car.ts` is the physics: tyre slip, weight transfer, hill gravity and three gearbox types. `src/cars.ts` holds the 10 cars.
+- `src/world.ts` builds terrain, road, forest and buildings, streaming detail around the car.
+- `npm test` drives every car up the whole route and compares it with published figures.
+
+## Accuracy
+
+- Power, torque, weight, 0-100 km/h and top speed are published figures from paultan.org, carbase.my and zigwheels.my (December 2026). Anything not published there is labelled so in the game.
+- Gear ratios, redlines and drivetrain losses are estimates, tuned to match the published performance.
+- Paint names and codes are the makers'. On-screen colours are visual matches, because makers do not publish RGB values.
+- Building footprints are real. Many heights, and all façades, are approximations.
+
+## Credits
+
+Road and building data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Elevation from [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). Car names belong to their makers, who are not affiliated with this project.

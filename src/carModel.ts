@@ -1,0 +1,49 @@
+import * as THREE from 'three';
+import { Car } from './car';
+import { CarSpec } from './cars';
+
+/** Simplified shape built from each car's real length, width, height and wheelbase. Faces +x. No maker badges. */
+export class CarModel {
+  readonly root = new THREE.Group(); private body = new THREE.Group(); private wheels: THREE.Group[] = []; private brake!: THREE.MeshStandardMaterial;
+  private pitch = 0; private roll = 0; private spin = 0;
+  constructor(spec: CarSpec) { this.root.rotation.order = 'YZX'; this.root.add(this.body); this.build(spec); }
+  set(spec: CarSpec) { this.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }); this.body.clear(); for (const w of this.wheels) this.root.remove(w); this.wheels = []; this.build(spec); }
+
+  private build(s: CarSpec) {
+    const std = (color: string, roughness: number, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
+    const paint = std(s.paint.hex, 0.3, s.paint.metal * 0.6), glass = std('#0d1318', 0.08, 0.6), dark = std('#17181a', 0.8), alloy = std('#9fa4a8', 0.35, 0.7), lamp = std('#ffffff', 0.2, 0, { emissive: '#fff4d8', emissiveIntensity: 0.9 });
+    this.brake = std('#8c0d10', 0.3, 0, { emissive: '#ff1a12', emissiveIntensity: 0.25 });
+    const F = s.l / 2, R = -s.l / 2, T = s.h, W = s.w, ax = s.wb / 2, wr = 0.32, belt = T * 0.63, hood = T * 0.6;
+    // Real bodies narrow towards the nose, tail and roof.
+    const taper = (x: number, y: number) => (1 - 0.13 * Math.min(1, Math.abs(x) / F) ** 5) * (1 - 0.17 * Math.max(0, (y - belt) / (T - belt))) * (y < 0.4 ? 0.97 : 1);
+    const shape = (g: THREE.BufferGeometry) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * taper(p.getX(i), p.getY(i))); g.computeVertexNormals(); };
+    const solid = (pts: [number, number][], w: number, m: THREE.Material, bevel: number) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: w - bevel * 2, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4 }); g.translate(0, 0, -(w - bevel * 2) / 2); shape(g); const k = new THREE.Mesh(g, m); k.castShadow = true; this.body.add(k); return k; };
+    const arch = (cx: number): [number, number][] => Array.from({ length: 11 }, (_, i) => { const a = Math.PI - (i / 10) * Math.PI; return [cx + Math.cos(a) * 0.4, 0.3 + Math.sin(a) * 0.4] as [number, number]; });
+    // Where the roof ends and the tail begins is what separates the three body styles.
+    const tail = { sedan: { roof: -0.75, base: R + 0.72, deck: T * 0.665 }, fastback: { roof: -0.6, base: R + 0.42, deck: T * 0.675 }, hatch: { roof: R + 0.75, base: R + 0.22, deck: T * 0.66 } }[s.body], b = 0.08;
+    solid([[R + 0.1, 0.27], ...arch(-ax), ...arch(ax), [F - 0.12, 0.27], [F - b, 0.4], [F - b, T * 0.42], [F - 0.28, T * 0.52], [ax - 0.32, hood], [0.85, belt - 0.02], [R + 0.5, tail.deck - b], [R + 0.12, tail.deck - b - 0.02], [R + b, T * 0.5], [R + b, 0.42]], W, paint, b);
+    solid([[tail.base + 0.05, tail.deck - 0.06], [1.0, belt - 0.05], [0.2, T - 0.1], [-0.35, T - 0.075], [tail.roof, T - 0.12]], W - 0.14, glass, 0.07);
+    solid([[tail.roof - 0.03, T - 0.075], [0.22, T - 0.075], [0.05, T - 0.04], [-0.4, T - 0.03], [tail.roof + 0.1, T - 0.05]], W - 0.13, paint, 0.035);
+    const box = (x: number, y: number, z: number, a: number, h: number, c: number, m: THREE.Material, ry = 0, rz = 0) => { const k = new THREE.Mesh(new THREE.BoxGeometry(a, h, c), m); k.position.set(x, y, z * taper(x, y)); k.rotation.set(0, ry, rz); k.castShadow = true; this.body.add(k); };
+    // Pillars split the glass; the rear pillar is painted.
+    for (const z of [-1, 1]) {
+      const side = z * (W / 2 - 0.066); box(-0.12, (belt + T) / 2 - 0.03, side, 0.07, T - belt - 0.1, 0.03, dark); box((tail.roof + tail.base) / 2 + 0.12, (tail.deck + T) / 2 - 0.05, side - z * 0.01, 0.16, (T - tail.deck) * 0.8, 0.05, paint, 0, -Math.atan2(tail.roof - tail.base, T - tail.deck));
+      box(F - 0.2, T * 0.465, z * (W / 2 - 0.24), 0.24, 0.08, 0.36, lamp, z * 0.3); box(R + 0.12, T * 0.545, z * (W / 2 - 0.225), 0.16, 0.12, 0.4, this.brake, z * -0.2);
+      box(0.72, belt + 0.06, z * (W / 2 + 0.05), 0.12, 0.11, 0.2, paint); box(0, 0.25, z * (W / 2 - 0.06), s.wb - 0.85, 0.08, 0.08, dark);
+      for (const x of [0.25, -0.62]) box(x, belt - 0.13, z * (W / 2 + 0.005), 0.17, 0.025, 0.02, dark);
+    }
+    box(F - 0.05, T * 0.36, 0, 0.1, 0.15, W * 0.56, dark); box(F - 0.03, 0.29, 0, 0.1, 0.09, W * 0.66, dark); box(R + 0.03, 0.32, 0, 0.08, 0.13, W * 0.66, dark); box(R + 0.0, T * 0.43, 0, 0.03, 0.11, 0.48, std('#0c0c0d', 0.6));
+    box(R + 0.06, T * 0.545, 0, 0.1, 0.025, W * 0.6, this.brake);
+    if (s.body === 'hatch') box(R + 0.72, T - 0.05, 0, 0.26, 0.03, W * 0.68, paint);
+    if (/RS|i-GT/.test(s.variant)) box(R + 0.24, tail.deck + 0.03, 0, 0.18, 0.03, W * 0.72, s.id === 's70' ? paint : std('#101112', 0.4));
+    const tyre = new THREE.CylinderGeometry(wr, wr, 0.21, 28).rotateX(Math.PI / 2), hub = new THREE.CylinderGeometry(0.225, 0.225, 0.215, 24).rotateX(Math.PI / 2), spoke = new THREE.BoxGeometry(0.42, 0.045, 0.225);
+    for (const [x, z] of [[ax, -1], [ax, 1], [-ax, -1], [-ax, 1]]) { const g = new THREE.Group(), r = new THREE.Group(), t = new THREE.Mesh(tyre, dark); t.castShadow = true; r.add(t, new THREE.Mesh(hub, std('#26282a', 0.6))); for (let i = 0; i < 5; i++) { const p = new THREE.Mesh(spoke, alloy); p.rotation.z = (i / 5) * Math.PI; r.add(p); } g.add(r); g.position.set(x, wr, z * (W / 2 - 0.13)); this.wheels.push(g); this.root.add(g); }
+  }
+  update(c: Car, dt: number, along: number) {
+    this.root.position.set(c.x, c.y + 0.01, c.z); this.root.rotation.set(0, -c.psi, Math.atan(c.grade * along));
+    const k = Math.min(1, dt * 9); this.pitch += (c.ax * 0.006 - this.pitch) * k; this.roll += (-c.ay * 0.0085 - this.roll) * k; // body leans out of the bend
+    this.body.rotation.set(this.roll, 0, this.pitch); this.spin -= (c.vx / 0.32) * dt;
+    this.wheels.forEach((w, i) => { w.rotation.y = i < 2 ? -c.steer : 0; w.children[0].rotation.z = this.spin; });
+    this.brake.emissiveIntensity = c.braking ? 2.6 : 0.25;
+  }
+}
