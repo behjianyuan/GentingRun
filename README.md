@@ -37,7 +37,8 @@ R puts the car back on the road, M mutes, Esc returns to the menu.
 
 - Power, torque, weight, 0-100 km/h and top speed are published figures from paultan.org, carbase.my and zigwheels.my (December 2026). Anything not published there is labelled so in the game.
 - Length, width, height, wheelbase, weight, tyre size and turning radius are Malaysian figures; Mazda sizes and weights come from a Malaysian spec sheet dated 22 October 2025. Mazda and Almera wheel track, and the Mazda gearing, are from other markets. No maker publishes CVT ratios, so those are assumptions tuned to the published performance.
-- All ten car bodies are shaped by eye from photographs, to the published length, width, height and wheelbase. The back of the S70 is a guess, as its photographs show only the front and side, and the Almera was drawn without a side-on view.
+- All ten car bodies are shaped by eye from photographs, to the published length, width, height and wheelbase. The back of the S70 is a guess, as its photographs show only the front and side, and the Almera was drawn without a side-on view. The Mazda 3's grille, lamps and trim are separate parts drawn from close-up photographs (`src/mazdaFront.ts`); the back of the hatchback is a guess.
+- First World Hotel (`src/firstWorld.ts`) uses the mapped outlines of its two towers, with colours, lift shafts and plaza roof from photographs. Its height and the exact roof layout are estimates, and the older photographs may not match the plaza roof today.
 - Gear ratios, redlines and drivetrain losses are estimates, tuned to match the published performance.
 - Paint names and codes are the makers'. On-screen colours are visual matches, because makers do not publish RGB values.
 - The toll is at its mapped position and charges the car rate of RM5, in force since 28 May 2026. The plaza is modelled on a photograph and laid out by eye from a satellite view; eight lanes is an estimate.

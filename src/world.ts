@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BARRIER, ROAD_HALF } from './car';
+import { FirstWorld, redGlobe } from './firstWorld';
 import { floraGeometries } from './flora';
 import { Divider } from './divider';
 import { Entrance, GAP } from './entrance';
@@ -167,27 +168,27 @@ export class World {
   private signMat(t: THREE.Texture) { const m = new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: '#fff', emissiveIntensity: 0 }); this.signs.push(m); return m; }
 
   private makeBuildings(data: RouteData) {
-    const H: Record<string, number> = { 'First World Complex': 92, 'SkyAvenue Complex': 34, 'Genting Grand Complex': 24, 'Genting Grand': 78, 'RW Hotel': 68, 'Highlands Hotel': 62, 'Golden Hills Resort': 44, 'AK Antara Signature Mall': 24, 'Arena of Stars': 26, 'Valley Wing': 40, 'Tower A': 135, 'Tower B': 135, 'Tower C': 135, 'Hotel Seri Malaysia': 20 };
-    const tex = facadeTexture(), glow = windowGlowTexture(), rainbow = ['#e2574c', '#f0a33c', '#f4d35e', '#6bb36b', '#4a8fc7', '#8b6bb5'], tint = ['#f3ead9', '#e7e4de', '#f0dcc4', '#dfe5e6', '#efe6cf'];
+    const H: Record<string, number> = { 'Genting Grand Complex': 24, 'Genting Grand': 78, 'RW Hotel': 68, 'Highlands Hotel': 62, 'Golden Hills Resort': 44, 'AK Antara Signature Mall': 24, 'Arena of Stars': 26, 'Valley Wing': 40, 'Tower A': 135, 'Tower B': 135, 'Tower C': 135, 'Hotel Seri Malaysia': 20 };
+    const tex = facadeTexture(), glow = windowGlowTexture(), tint = ['#f3ead9', '#e7e4de', '#f0dcc4', '#dfe5e6', '#efe6cf'];
     const mats = new Map<string, THREE.MeshLambertMaterial>(), mat = (c: string, win: boolean) => { const k = c + win; if (!mats.has(k)) mats.set(k, win ? this.facade(tex, glow, c) : new THREE.MeshLambertMaterial({ color: c })); return mats.get(k)!; };
+    // First World Hotel's two towers are mapped without a name, touching the plaza.
+    const hotel = [6047, 5269].map((area) => data.buildings.find((b) => !b.name && b.area === area)), mall = data.buildings.find((b) => b.name === 'First World Complex'), special = new Set([...hotel, mall]);
+    if (hotel[0] && hotel[1] && mall) this.scene.add(new FirstWorld(hotel[0].pts, hotel[1].pts, mall.pts, (x, z) => this.ground.at(x, z).y, (map, glow) => { const m = this.facade(map, glow, '#ffffff'); m.emissive.set('#fff2dc'); return m; }, this.low).root);
+    const WHITE = ['Genting Grand', 'Genting Grand Complex', 'Highlands Hotel', 'RW Hotel'];
     data.buildings.forEach((b, n) => {
       const info = known(b.pts); if ((b.h && b.h < 1) || info?.shop || info?.roof || this.castles.covers(b.pts)) return;
       const xs = b.pts.map((p) => p[0]), zs = b.pts.map((p) => p[1]), box = { x0: Math.min(...xs) - 5, x1: Math.max(...xs) + 5, z0: Math.min(...zs) - 5, z1: Math.max(...zs) + 5 };
       const inside = (x: number, z: number) => { let c = false; for (let i = 0, j = b.pts.length - 1; i < b.pts.length; j = i++) { const [ax, az] = b.pts[i], [bx, bz] = b.pts[j]; if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) c = !c; } return c; };
       // Anything the carriageway passes through is left out rather than blocking the road.
       for (const p of [this.up, this.down]) for (let i = 0; i < p.n; i++) { const x = p.x(i), z = p.z(i); if (x < box.x0 - 3 || x > box.x1 + 3 || z < box.z0 - 3 || z > box.z1 + 3) continue; for (const [dx, dz] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]]) if (inside(x + dx, z + dz)) return; }
-      const gy = b.pts.map(([x, z]) => this.ground.at(x, z).y), lo = Math.min(...gy) - 3, h = info?.h ?? H[b.name] ?? (b.h || (b.area > 1500 ? 16 : 9)), hi = Math.max(...gy) + h;
+      if (special.has(b)) { this.blocks.push(box); return; }
+      const white = WHITE.includes(b.name), gy = b.pts.map(([x, z]) => this.ground.at(x, z).y), lo = Math.min(...gy) - 3, h = info?.h ?? H[b.name] ?? (b.h || (b.area > 1500 ? 16 : 9)), hi = b.name === 'SkyAvenue Complex' ? 1726 : Math.max(...gy) + h; // the mall stays below the plaza roofs
       const shape = new THREE.Shape(b.pts.map(([x, z]) => new THREE.Vector2(x, -z)));
       const g = new THREE.ExtrudeGeometry(shape, { depth: hi - lo, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, lo, 0);
       const uv = g.attributes.uv, ps = g.attributes.position, nm = g.attributes.normal;
       for (let i = 0; i < uv.count; i++) { const horiz = Math.abs(nm.getX(i)) > Math.abs(nm.getZ(i)) ? ps.getZ(i) : ps.getX(i); uv.setXY(i, horiz / 15, (ps.getY(i) - hi) / 13.2); }
-      const first = b.name === 'First World Complex', mesh = new THREE.Mesh(g, [mat('#a9a79f', false), mat(first ? '#ffffff' : info?.tint ?? tint[n % tint.length], true)]);
-      if (first) { // the famous multicoloured hotel: colour the façade in vertical bands
-        const m = this.facade(tex, glow, '#ffffff'); m.onBeforeCompile = (s) => {
-          s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwp=position;');
-          s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 wp;').replace('#include <map_fragment>', `#include <map_fragment>\nint b=int(mod(floor((wp.x+wp.z)/13.),6.)); vec3 k=${rainbow.map((c, i) => { C.set(c); return `${i < 5 ? `b==${i}?` : ''}vec3(${C.r.toFixed(3)},${C.g.toFixed(3)},${C.b.toFixed(3)})`; }).join(':')}; diffuseColor.rgb*=k*1.15;`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += k*emissive*.16;');
-        }; mesh.material = [mat('#a9a79f', false), m];
-      }
+      const mesh = new THREE.Mesh(g, [mat(white ? '#93a88b' : '#a9a79f', false), mat(white ? '#ffffff' : info?.tint ?? tint[n % tint.length], true)]);
+      if (b.name === 'Genting Grand') this.scene.add(redGlobe(xs.reduce((p, q) => p + q, 0) / xs.length, hi, zs.reduce((p, q) => p + q, 0) / zs.length));
       mesh.castShadow = mesh.receiveShadow = true; this.scene.add(mesh); this.blocks.push(box);
     });
   }

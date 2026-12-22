@@ -10,7 +10,7 @@ import { CarSpec, tyreRadius } from './cars';
 export type P3 = [number, number, number]; export type Row = P3[]; export type View = 'side' | 'top' | 'nose' | 'rear';
 export interface Design {
   key: string; rows: Row[]; /** Row where the back of the car begins. */ tail: number; tailX: number; noseX: number; arch: number;
-  paint: (sheet: Sheet, rows: Row[]) => void; rim: 'ten' | 'blade' | 'seven' | 'twin' | 'split'; handles: { x: number; y: number; z: number }[]; mirror: P3; trim: 'paint' | 'black'; pipes: number; /** Exhaust on the right only. */ onePipe?: boolean; fin: P3; spoiler?: P3[]; /** Tops of the front wings are painted from above, for bodies whose bonnet edge runs along them. */ wings?: boolean;
+  paint: (sheet: Sheet, rows: Row[]) => void; rim: 'ten' | 'tenDark' | 'blade' | 'seven' | 'twin' | 'split'; handles: { x: number; y: number; z: number }[]; mirror: P3; trim: 'paint' | 'black'; pipes: number; /** Exhaust on the right only. */ onePipe?: boolean; fin: P3; spoiler?: P3[]; /** Tops of the front wings are painted from above, for bodies whose bonnet edge runs along them. */ wings?: boolean; /** Separate three-dimensional parts, and those that light up with the lamps. */ parts?: () => { parts: THREE.Object3D[]; glow: THREE.MeshStandardMaterial[] };
 }
 
 /** Smooth curve through points, spaced by distance so that uneven spacing never bulges. */
@@ -26,9 +26,11 @@ function curve(p: P3[], t: number, start?: P3, sharp?: Record<number, number>): 
 
 /** Pressed edges every body shares: the bonnet's leading edge, the foot of the windscreen, and the lip above the tail. */
 const creases = (rows: Row[]) => ({ 3: 0.65, 7: 0.7, 9: 0.3, [rows.length - 6]: 0.75 }) as Record<number, number>;
+/** Raised lines pressed into a bonnet, added on top of the smooth surface. */
+export const ridges = new WeakMap<Row[], (p: P3, u: number) => void>();
 /** Point on the surface: u counts rows from the front, v counts lines from the centre. */
 export function surface(rows: Row[], u: number, v: number): P3 {
-  const sharp = creases(rows), line = Array.from({ length: 6 }, (_, k) => curve(rows.map((r) => r[k]), u, undefined, sharp)), m = line[1]; return curve(line, v, [m[0], m[1], -m[2]]);
+  const sharp = creases(rows), line = Array.from({ length: 6 }, (_, k) => curve(rows.map((r) => r[k]), u, undefined, sharp)), m = line[1], p = curve(line, v, [m[0], m[1], -m[2]]); ridges.get(rows)?.(p, u); return p;
 }
 
 // The skin is painted from four views on one sheet, so every edge stays crisp however smooth the surface.
@@ -57,14 +59,16 @@ export class Sheet {
   dots(view: View, u: number, v: number) { const p = surface(this.rows, u, v); return [1, -1].map((s) => place(view, [p[0], p[1], p[2] * s])); }
   /** Hexagon mesh clipped to an outline. */
   mesh(view: View, p: number[][], dx: number, dy: number, color: string) { const g = this.g; g.save(); this.path(g, this.pts(view, p), true); g.clip(); g.strokeStyle = color; g.lineWidth = 2; const w = dx * PX, h = dy * PX; for (let j = 0; j < 40; j++) for (let i = -20; i < 21; i++) { const [cx, cy] = this.at(view, 0, 0.9), x = cx + i * w + (j % 2) * w * 0.5, y = cy + j * h; g.beginPath(); g.moveTo(x - w * 0.5, y); g.lineTo(x - w * 0.22, y + h * 0.8); g.lineTo(x + w * 0.22, y + h * 0.8); g.lineTo(x + w * 0.5, y); g.stroke(); } g.restore(); }
+  /** Cuts an opening through the skin where it faces forwards or sideways. */
+  cut(p: P3[]) { const g = this.g; g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; for (const view of ['nose', 'side'] as const) { if (view === 'side' && p.some((q) => Math.abs(q[2]) < 0.5)) continue; g.beginPath(); p.forEach((q, i) => { const [x, y] = place(view, q); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.fill(); } g.globalCompositeOperation = 'source-over'; }
   /** Wheel arches are cut right out of the skin. */
   arches(ax: number, y: number, r: number) { const g = this.g; for (const s of [1, -1]) { const [px, py] = this.at('side', s * ax, y); for (const [q, w, c] of [[0.02, 16, 'rgba(0,0,0,.10)'], [0.008, 8, 'rgba(0,0,0,.28)'], [0.034, 3, 'rgba(255,255,255,.12)']] as const) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(px, py, (r + q) * PX, Math.PI * 0.98, Math.PI * 2.02); g.stroke(); } } g.globalCompositeOperation = 'destination-out'; for (const s of [1, -1]) { const [px, py] = this.at('side', s * ax, y); g.beginPath(); g.arc(px, py, r * PX, 0, 7); g.fill(); g.fillRect(px - r * PX, py, r * PX * 2, SIDE.y + 12 - py); } g.globalCompositeOperation = 'source-over'; }
 }
 
 /** The body skin, split into front, middle and back so that the lamps can be lit separately. */
 function skin(d: Design) {
-  const { rows, tail } = d, U = (rows.length - 1) * 8, HALF = 34, W = HALF * 2, pos: number[] = [], ix: number[] = [];
-  const sharp = creases(rows); for (let i = 0; i <= U; i++) { const line = Array.from({ length: 6 }, (_, k) => curve(rows.map((r) => r[k]), i / 8, undefined, sharp)), m = line[1]; for (let j = -HALF; j <= HALF; j++) { const p = curve(line, (Math.abs(j) / HALF) * 5, [m[0], m[1], -m[2]]); pos.push(p[0], p[1], j < 0 ? -p[2] : p[2]); } }
+  const { rows, tail } = d, U = (rows.length - 1) * 8, HALF = 52, ridge = ridges.get(rows), W = HALF * 2, pos: number[] = [], ix: number[] = [];
+  const sharp = creases(rows); for (let i = 0; i <= U; i++) { const line = Array.from({ length: 6 }, (_, k) => curve(rows.map((r) => r[k]), i / 8, undefined, sharp)), m = line[1]; for (let j = -HALF; j <= HALF; j++) { const p = curve(line, (Math.abs(j) / HALF) * 5, [m[0], m[1], -m[2]]); ridge?.(p, i / 8); pos.push(p[0], p[1], j < 0 ? -p[2] : p[2]); } }
   for (let i = 0; i < U; i++) for (let j = 0; j < W; j++) { const a = i * (W + 1) + j, b = a + 1, c = a + W + 1, e = c + 1; ix.push(a, c, b, b, c, e); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals();
   if (g.attributes.normal.getY(10 * 8 * (W + 1) + HALF) < 0) { for (let k = 0; k < ix.length; k += 3) [ix[k + 1], ix[k + 2]] = [ix[k + 2], ix[k + 1]]; g.setIndex(ix); g.computeVertexNormals(); }
@@ -80,7 +84,7 @@ const std = (color: string, roughness: number, metalness = 0, more = {}) => new 
 /** Wheel and tyre at the size printed on the sidewall. */
 export function wheel(t: CarSpec['tyre'], rim: Design['rim'], side: number) {
   const R = tyreRadius(t), r = (t.r * 25.4) / 2000, h = t.w / 2000, g = new THREE.Group(), lathe = (pts: number[][], m: THREE.MeshStandardMaterial) => { const k = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 56).rotateX(Math.PI / 2), m); k.castShadow = k.receiveShadow = true; g.add(k); }, two = { side: THREE.DoubleSide };
-  const seven = rim === 'seven', twin = rim === 'twin' || rim === 'split', dark = seven || twin || rim === 'blade', face = std(seven ? '#3a3d40' : twin ? '#c3c7ca' : dark ? '#66605a' : '#83898e', 0.32, 0.8), rimM = std(dark ? '#141516' : '#b4b9bd', 0.32, 0.6, two);
+  const seven = rim === 'seven', night = rim === 'tenDark', twin = rim === 'twin' || rim === 'split', dark = seven || twin || rim === 'blade', face = std(night ? '#1c1e21' : seven ? '#3a3d40' : twin ? '#c3c7ca' : dark ? '#66605a' : '#83898e', 0.32, 0.8), rimM = std(dark ? '#141516' : '#b4b9bd', 0.32, 0.6, two);
   lathe([[r, -h * 0.93], [r + 0.03, -h], [r + (R - r) * 0.7, -h * 0.99], [R - 0.009, -h * 0.9], [R, -h * 0.74], [R, h * 0.74], [R - 0.009, h * 0.9], [r + (R - r) * 0.7, h * 0.99], [r + 0.03, h], [r, h * 0.93]], std('#141517', 0.86));
   lathe([[r + 0.004, h * 0.96], [r - 0.004, h * 0.98], [r - 0.013, h * 0.92]], rimM); lathe([[r - 0.013, h * 0.92], [r - 0.019, h * 0.45], [r - 0.022, -h * 0.93]], std('#2b2e31', 0.5, 0.5, two)); lathe([[0, 0], [r - 0.02, 0]], std('#121315', 0.8, 0, two)); lathe([[0, h * 0.48], [0.13, h * 0.48], [0.14, h * 0.36], [0.14, h * 0.18]], std('#4d5256', 0.4, 0.7, two));
   const spokes: THREE.BufferGeometry[] = [], under: THREE.BufferGeometry[] = [], L = r - 0.036 - 0.004;
@@ -90,7 +94,7 @@ export function wheel(t: CarSpec['tyre'], rim: Design['rim'], side: number) {
   lathe([[0, h * 0.94], [0.026, h * 0.93], [0.034, h * 0.85], [0.048, h * 0.78], [0.052, h * 0.56]], rimM); lathe([[0, h * 0.955], [0.022, h * 0.945]], std('#17191b', 0.4)); if (side < 0) g.rotation.x = Math.PI; return g;
 }
 
-export interface Built { body: THREE.Object3D[]; wheels: { x: number; y: number; z: number; mesh: THREE.Object3D }[]; lamp: THREE.MeshStandardMaterial; brake: THREE.MeshStandardMaterial }
+export interface Built { body: THREE.Object3D[]; wheels: { x: number; y: number; z: number; mesh: THREE.Object3D }[]; lamp: THREE.MeshStandardMaterial; brake: THREE.MeshStandardMaterial; glow: THREE.MeshStandardMaterial[] }
 const sheets = new Map<string, { map: THREE.Texture; glow: THREE.Texture; gloss: THREE.Texture }>();
 export function buildBody(d: Design, s: CarSpec): Built {
   const R = tyreRadius(s.tyre), AX = s.wb / 2, hub = R + 0.01, key = d.key + s.paint.hex; let t = sheets.get(key);
@@ -115,5 +119,6 @@ export function buildBody(d: Design, s: CarSpec): Built {
   }
   add(new THREE.ConeGeometry(0.055, 0.075, 4, 1).scale(1.5, 1, 0.32), trim, ...d.fin).rotation.z = 0.35;
   if (d.spoiler) { const c = new THREE.CatmullRomCurve3(d.spoiler.map((p) => new THREE.Vector3(...p))); const g = new THREE.TubeGeometry(c, 60, 0.02, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = 1 - Math.min(1, Math.max(0, (Math.abs(p.getZ(i)) - 0.4) / 0.13)); p.setX(i, p.getX(i) + (p.getY(i) > d.spoiler[Math.floor(d.spoiler.length / 2)][1] ? -0.028 * q : 0.02)); } g.computeVertexNormals(); add(g, gloss); }
-  return { body: out, wheels: [[AX, -1], [AX, 1], [-AX, -1], [-AX, 1]].map(([x, z]) => ({ x, y: R, z: (z * s.track[x > 0 ? 0 : 1]) / 2, mesh: wheel(s.tyre, d.rim, z) })), lamp, brake };
+  const more = d.parts?.(); if (more) out.push(...more.parts);
+  return { glow: more?.glow ?? [], body: out, wheels: [[AX, -1], [AX, 1], [-AX, -1], [-AX, 1]].map(([x, z]) => ({ x, y: R, z: (z * s.track[x > 0 ? 0 : 1]) / 2, mesh: wheel(s.tyre, d.rim, z) })), lamp, brake };
 }

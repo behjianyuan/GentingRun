@@ -1,4 +1,5 @@
-import { Design, Row, Sheet, View } from './body';
+import { Design, P3, ridges, Row, Sheet } from './body';
+import { mazdaFront, openings } from './mazdaFront';
 
 /** Mazda 3 sedan and hatchback, shaped by eye from photographs. No maker badges. */
 const FRONT: Row[] = [
@@ -66,20 +67,10 @@ const livery = (body: Body) => (k: Sheet) => {
   // Bonnet edge: across the nose, over the lamps and back along the wings.
   const lid = [[3.42, 0], [3.44, 0.6], [3.5, 1.2], [3.72, 1.72], [4.4, 1.74], [5.5, 1.66], [6.5, 1.58], [7.02, 1.42]]; wrap(g, lid, '', ['nose', 'top', 'side'], [seam, 3], true); wrap(g, lid.map(([u, v]) => [u + 0.05, v - 0.04]), '', ['nose', 'top', 'side'], ['rgba(255,255,255,.10)', 3], true);
 
-  // Nose: tall grille of staggered bars, held in a thick bright wing that runs out under the lamps.
-  const grille = [[0, 0.668], [0.34, 0.668], [0.49, 0.66], [0.54, 0.63], [0.52, 0.555], [0.45, 0.46], [0.29, 0.383], [0, 0.35]], full = [...grille, ...grille.slice(1, -1).reverse().map(([z, y]) => [-z, y])];
-  const wing = (w: number, c: string, o = 0) => both((s) => stroke('nose', [[0, 0.336 - o], [0.3 * s, 0.37 - o], [(0.468 + o) * s, 0.452 - o], [(0.548 + o) * s, 0.558], [(0.572 + o) * s, 0.622]], c, w));
-  both((s) => { stroke('nose', [[0.56 * s, 0.61], [0.63 * s, 0.634], [0.76 * s, 0.657]], '#5d6469', 9); stroke('nose', [[0.56 * s, 0.606], [0.63 * s, 0.63], [0.76 * s, 0.655]], '#b9bfc3', 4); }); wing(22, '#3b4044', 0.003); wing(16, '#7d848a', 0.003); wing(7, '#c9ced1', 0.008); fill(g, 'nose', full, '#07080a', ['#1a1d20', 4]);
-  g.save(); k.path(g, full.map(([z, y]) => [...k.at('nose', z, y)]), true); g.clip(); for (let j = 0; j < 15; j++) for (let i = -12; i < 13; i++) { const [x, y] = k.at('nose', (i + (j % 2) / 2) * 0.05, 0.657 - j * 0.0215); g.lineCap = 'butt'; g.strokeStyle = '#343a3e'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 9, y + 1); g.quadraticCurveTo(x, y + 5, x + 9, y + 1); g.stroke(); g.strokeStyle = '#a4acb1'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(x - 9, y - 1); g.quadraticCurveTo(x, y + 3, x + 9, y - 1); g.stroke(); } g.restore();
-  fill(g, 'nose', [[-0.26, 0.53, 1], [0.26, 0.53, 1], [0.26, 0.415, 1], [-0.26, 0.415, 1]], '#15171a', ['#4a5054', 2]);
-  // Low intake between satin fog trims, above a painted lip.
-  fill(g, 'nose', [[-0.6, 0.312], [0, 0.29], [0.6, 0.312], [0.57, 0.262], [0, 0.246], [-0.57, 0.262]], '#08090a'); wrap(g, [[0.93, 1.72, 1], [1.0, 2.4], [0.98, 3.02, 1], [0.7, 2.6], [0.52, 1.72, 1]], '#2b2f33', ['nose', 'side']); wrap(g, [[0.88, 1.85], [0.93, 2.4], [0.9, 2.8], [0.76, 2.4]], '#4d5358', ['nose', 'side']); wrap(g, [[0.46, 1.6], [0.54, 2.05], [0.7, 2.62], [0.97, 3.05]], '', ['nose', 'side'], [chrome, 6], true);
+  // Nose: the grille, wing, lamps and intake are separate parts set into openings cut here.
+  if (body === 'sedan') { wrap(g, [[0.93, 1.72, 1], [1.0, 2.4], [0.98, 3.02, 1], [0.7, 2.6], [0.52, 1.72, 1]], '#1d2023', ['nose', 'side']); wrap(g, [[0.88, 1.85], [0.93, 2.4], [0.9, 2.8], [0.76, 2.4]], '#3f4549', ['nose', 'side']); }
   stroke('nose', [[-0.8, 0.193], [0, 0.186], [0.8, 0.193]], black, 5);
-  // Long slim lamps swept back over the wings: a lens in a thin ring of light, under a bright brow.
-  const lens: View[] = ['nose', 'side']; wrap(g, [[2.5, 1.5, 1], [2.82, 1.62], [3.22, 2.0], [3.8, 2.28], [4.6, 2.38, 1], [3.8, 2.6], [3.0, 2.66], [2.62, 2.2]], '#101316', lens, ['#040506', 4]);
-  wrap(g, [[3.2, 2.24], [3.8, 2.38], [4.3, 2.41], [3.75, 2.52], [3.1, 2.55]], '#525b62', lens); wrap(g, [[3.3, 2.32], [3.85, 2.4], [3.6, 2.48], [3.15, 2.46]], '#8f999f', lens); wrap(g, [[2.62, 1.7], [2.78, 1.86], [2.78, 2.06], [2.62, 1.9]], '#39424a', lens);
-  const brow = [[2.72, 1.66], [3.14, 2.06], [3.72, 2.32], [4.3, 2.39]]; wrap(g, brow, '', lens, ['#b4bcc1', 3.5], true); wrap(e, brow.slice(0, 3), '', lens, ['#7d8183', 3], true);
-  for (const [x, y] of k.dots('nose', 2.9, 2.22)) { for (const [r, c] of [[19, '#050607'], [15, '#aab3b8'], [12.5, '#0a0c0f'], [9, '#4d575e'], [4, '#aebac1']] as const) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } e.strokeStyle = '#7d8183'; e.lineWidth = 2.5; e.beginPath(); e.arc(x, y, 14, 0, 7); e.stroke(); e.fillStyle = '#8a8f92'; e.beginPath(); e.arc(x, y, 5, 0, 7); e.fill(); }
+  openings(k, body);
 
   // Tail: slim lamps with twin rings, plate recess, reflectors and a dark lower edge.
   const dy = body === 'sedan' ? 0 : -0.02;
@@ -92,8 +83,13 @@ const livery = (body: Body) => (k: Sheet) => {
   fill(g, 'rear', [[-0.33, 0.572 + dy, 1], [0.33, 0.572 + dy, 1], [0.39, 0.43 + dy], [0.36, 0.408 + dy], [-0.36, 0.408 + dy], [-0.39, 0.43 + dy]], 'rgba(255,255,255,.10)', [soft, 3]); fill(g, 'rear', [[-0.26, 0.545 + dy, 1], [0.26, 0.545 + dy, 1], [0.26, 0.435 + dy, 1], [-0.26, 0.435 + dy, 1]], '#15171a', ['#3a3f43', 2]);
   fill(g, 'rear', [[-0.95, 0.31, 1], [-0.45, 0.325], [0.45, 0.325], [0.95, 0.31, 1], [0.95, 0.1, 1], [-0.95, 0.1, 1]], black); both((s) => fill(g, 'rear', [[0.555 * s, 0.4, 1], [0.765 * s, 0.408, 1], [0.765 * s, 0.375, 1], [0.575 * s, 0.366, 1]], '#c2161c', ['#3a0507', 2])); stroke('rear', [[-0.8, 0.6], [-0.6, 0.62]], soft, 2); stroke('rear', [[0.8, 0.6], [0.6, 0.62]], soft, 2);
 };
+const rows: Record<Body, Row[]> = { sedan: [...FRONT, ...SEDAN], hatch: [...FRONT, ...HATCH] };
+/** Two raised lines run down the bonnet from the windscreen corners towards the grille. */
+const step = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const bonnet = (p: P3, u: number) => { if (u < 3.05 || u > 7) return; const t = Math.abs(p[2]) - (0.4 + (2.15 - p[0]) * 0.165), w = t < 0 ? 0.05 : 0.13; p[1] += 0.015 * Math.exp(-((t / w) ** 2)) * step(3.05, 3.7, u) * (1 - step(6, 7, u)); };
+for (const r of Object.values(rows)) ridges.set(r, bonnet);
 const common = { wings: true, noseX: 2.28, arch: 0.354, rim: 'ten', mirror: [0.56, 1.03, 0.965], trim: 'paint', pipes: 0.56, handles: [{ x: -0.084, y: 0.862, z: 0.853 }, { x: -1.02, y: 0.878, z: 0.862 }] } satisfies Partial<Design>;
 export const MAZDA3: Record<Body, Design> = {
-  sedan: { ...common, key: 'mazda3-sedan', rows: [...FRONT, ...SEDAN], tail: 17, tailX: -2.38, fin: [-1.05, 1.42, 0], paint: livery('sedan') },
-  hatch: { ...common, key: 'mazda3-hatch', rows: [...FRONT, ...HATCH], tail: 15, tailX: -2.18, fin: [-1.25, 1.42, 0], paint: livery('hatch') },
+  sedan: { ...common, key: 'mazda3-sedan', rows: rows.sedan, parts: () => mazdaFront(rows.sedan, 'sedan'), tail: 17, tailX: -2.38, fin: [-1.05, 1.42, 0], paint: livery('sedan') },
+  hatch: { ...common, key: 'mazda3-hatch', rim: 'tenDark', rows: rows.hatch, parts: () => mazdaFront(rows.hatch, 'hatch'), tail: 15, tailX: -2.18, fin: [-1.25, 1.42, 0], paint: livery('hatch') },
 };

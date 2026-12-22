@@ -77,18 +77,19 @@ async function boot() {
   };
 
   // Reaching the top is rewarded with a slow aerial pass of First World Hotel.
-  const hotel = (() => { const b = data.buildings.find((q) => q.name === 'First World Complex'); if (!b) return null; const n = b.pts.length; return new THREE.Vector3(b.pts.reduce((a, q) => a + q[0] / n, 0), 1735, b.pts.reduce((a, q) => a + q[1] / n, 0)); })();
+  const hotel = new THREE.Vector3(1604, 1735, -3890);
   const eye = new THREE.Vector3(), look = new THREE.Vector3(), tmp = new THREE.Vector3(), focus = new THREE.Vector3();
   const camera = (dt: number) => {
     const along = Math.cos(angDiff(car.psi, up.at(car.s).psi)), slope = car.grade * along, v = Math.abs(car.vx);
-    if (state === 'end' && hotel) {
-      camYaw += dt * 0.035; eye.set(hotel.x + Math.cos(camYaw) * 330, hotel.y + 62, hotel.z + Math.sin(camYaw) * 330); cam.position.copy(eye); cam.lookAt(hotel.x, hotel.y - 6, hotel.z);
-      if (cam.fov !== 52) { cam.fov = 52; cam.updateProjectionMatrix(); } return 1;
+    if (state === 'end') {
+      camYaw += dt * 0.035; eye.set(hotel.x + Math.cos(camYaw) * 265, hotel.y + 100, hotel.z + Math.sin(camYaw) * 265); cam.position.copy(eye); cam.lookAt(hotel.x, hotel.y + 24, hotel.z);
+      if (cam.fov !== 52) { cam.fov = 52; cam.updateProjectionMatrix(); }
+      world.fog.density = Math.min(world.fog.density, 0.0005); return 1; // the mist lifts for the finale
     }
-    if (state === 'title' || state === 'end') {
-      const a = camYaw += dt * (state === 'end' ? 0.12 : 0), k = state === 'end' ? a : car.psi + 0.62, d = state === 'end' ? 8.5 : 6.6;
-      tmp.set(car.x + Math.cos(k) * d, car.y + 2.1 + (state === 'end' ? 0 : slope * d * Math.cos(k - car.psi) - 0.6), car.z + Math.sin(k) * d);
-      look.set(car.x, car.y + 0.8, car.z); eye.lerp(tmp, snap ? 1 : 1 - Math.exp(-dt * 9)); if (state === 'end') look.set(car.x, car.y + 1.4, car.z);
+    if (state === 'title') {
+      const k = car.psi + 0.62, d = 6.6;
+      tmp.set(car.x + Math.cos(k) * d, car.y + 2.1 + slope * d * Math.cos(k - car.psi) - 0.6, car.z + Math.sin(k) * d);
+      look.set(car.x, car.y + 0.8, car.z); eye.lerp(tmp, snap ? 1 : 1 - Math.exp(-dt * 9));
     } else {
       camYaw = snap ? car.psi : camYaw + angDiff(car.psi, camYaw) * (1 - Math.exp(-dt * (3.2 + v * 0.12)));
       const d = (5.3 + Math.max(0, 1.1 - cam.aspect) * 4) + v * 0.045 + car.ax * 0.06, cx = Math.cos(camYaw), cz = Math.sin(camYaw);
@@ -108,7 +109,7 @@ async function boot() {
     const s0 = car.s; car.update(dt, ctl); traffic.update(dt, car); knock -= dt; if (car.impact > 0.9 && knock < 0 && state === 'drive') { sound.crash(car.impact); knock = 0.25; } for (const h of strikes(strips, s0, car.s, car.spec.wb, dt)) { struck++; model.jolt(h.axle); if (state === 'drive') sound.stripe(Math.abs(car.vx), h.delay, h.axle === 1); }
     if (state === 'title' && car.s > up.length - 200) jump(13600);
     if (state === 'drive') { time += dt; hud(dt); if (car.s >= finishS) { text('result', `${((finishS - startS) / 1000).toFixed(1)} km and ${Math.round(car.y - up.at(startS).y)} m of climbing in ${fmt(time)}.${startS < gate.s ? ` Toll paid: ${TOLL_FEE}.` : ''}`); setState('end'); camYaw = hotel ? -2.2 : car.psi + 2.4; if (hotel) world.fog.density = 0.0008; } }
-    model.update(car, dt, camera(dt)); cars.update(cam.position, clock, dt); world.stream(car.x, car.z); focus.set(car.x, car.y, car.z); if (state === 'end' && hotel) focus.copy(hotel); world.atmosphere(cam.position, focus, car.s, clock, dt, state === 'end'); sound.update(car, state === 'drive');
+    model.update(car, dt, camera(dt)); cars.update(cam.position, clock, dt); world.stream(car.x, car.z); focus.set(car.x, car.y, car.z); if (state === 'end') focus.copy(hotel); world.atmosphere(cam.position, focus, car.s, clock, dt, state === 'end'); sound.update(car, state === 'drive');
   };
   let auto = false, last = performance.now();
   const frame = (now: number) => {

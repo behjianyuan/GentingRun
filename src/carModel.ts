@@ -17,12 +17,13 @@ export class CarModel {
   private pitch = 0; private roll = 0; private spin = 0;
   constructor(spec: CarSpec) { this.root.rotation.order = 'YZX'; this.root.add(this.body); this.beam.visible = false; this.beam.position.set(2.5, 0.75, 0); this.beam.target.position.set(22, -0.7, 0); this.root.add(this.beam, this.beam.target); this.build(spec); }
   /** Headlights and tail lamps for evening and night. */
-  lights(on: boolean) { this.lit = on; this.beam.visible = on; this.beam.intensity = on ? 55 : 0; this.lamp.emissiveIntensity = on ? 4 : 0.9; }
+  private glow: THREE.MeshStandardMaterial[] = [];
+  lights(on: boolean) { for (const m of this.glow) m.emissiveIntensity = on ? 5 : 1.6; this.lit = on; this.beam.visible = on; this.beam.intensity = on ? 55 : 0; this.lamp.emissiveIntensity = on ? 4 : 0.9; }
   set(spec: CarSpec) { this.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as THREE.Material[]) m.dispose(); } }); this.body.clear(); for (const w of this.wheels) this.root.remove(w); this.wheels = []; this.build(spec); }
 
-  private build(s: CarSpec) {
+  private build(s: CarSpec) { this.glow = [];
     const d = design(s); if (d) {
-      const m = buildBody(d, s); this.lamp = m.lamp; this.brake = m.brake; this.lamp.emissiveIntensity = this.lit ? 4 : 0.9; this.body.add(...m.body);
+      const m = buildBody(d, s); this.lamp = m.lamp; this.brake = m.brake; this.glow = m.glow; for (const q of m.glow) q.emissiveIntensity = this.lit ? 5 : 1.6; this.lamp.emissiveIntensity = this.lit ? 4 : 0.9; this.body.add(...m.body);
       for (const w of m.wheels) { const g = new THREE.Group(), r = new THREE.Group(); r.add(w.mesh); g.add(r); g.position.set(w.x, w.y, w.z); this.wheels.push(g); this.root.add(g); } return;
     }
     const std = (color: string, roughness: number, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
