@@ -63,6 +63,13 @@ export class Entrance {
       for (const x of [-w * 0.4, 0, w * 0.4]) box(g, x, (lift + h * 0.7) / 2 - 1, -0.42, 0.26, lift + h * 0.7 + 2, 0.26, mat('#43484b')); const e = w / 2, d = new V(Math.cos(g.rotation.y), 0, -Math.sin(g.rotation.y)); keepClear([p.clone().addScaledVector(d, e), p.clone().addScaledVector(d, -e)], 3); return g;
     };
     hoard(at(290, -12.5), at(258, -1), 13, 6, 2, skyworlds(0)); hoard(at(322, -11.5), at(292, -1), 12, 5, 1.6, skyworlds(1)); keepClear([at(268, -7), at(292, -9)], 1.5); keepClear([at(300, -7), at(318, -8)], 2);
+    // The long low board on the outside of the right-hand bend at 3.356486 N, 101.784378 E, about 1.2 km up.
+    { const c = new V(486.5, 0, 3705.8), b = hoard(c, new V(c.x + 0.36, 0, c.z + 0.93), 15.5, 7.8, 2.4, outlet()), y0 = b.position.y, rel = (x: number, z: number) => { const q = b.localToWorld(new V(x, 0, z)); return ground.at(q.x, q.z).y - y0; }; b.updateMatrixWorld();
+      const notice = lit(tex(256, 192, (g) => { g.fillStyle = '#b3262c'; g.fillRect(0, 0, 256, 192); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(9, 9, 238, 174); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '600 50px "Barlow Condensed", sans-serif'; g.fillText('AWAS', 128, 66); g.font = '600 36px "Barlow Condensed", sans-serif'; g.fillText('SELEKOH TAJAM', 128, 116, 220); g.fillText('KURANGKAN LAJU', 128, 160, 220); })), nx = 10.6, nz = 1.4, ny = rel(nx, nz), sign = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.5), notice); sign.position.set(nx, ny + 2.75, nz); b.add(sign); box(b, nx, ny + 2.75, nz - 0.05, 2.12, 1.52, 0.06, mat('#80858a'));
+      const dark = mat('#26282a'), pale = mat('#e8e6dd'); for (const x of [-0.65, 0.65]) for (let k = 0; k < 7; k++) box(b, nx + x, ny - 0.1 + k * 0.33, nz - 0.1, 0.11, 0.33, 0.11, k % 2 ? pale : dark);
+      { const x = -8.6, z = 2.2, y = rel(x, z); box(b, x, y + 0.75, z, 1.3, 1.7, 0.6, mat('#dfe2df')); box(b, x, y + 1.63, z, 1.42, 0.08, 0.72, mat('#b9beba')); }
+      const kerb = new THREE.InstancedMesh(new THREE.BoxGeometry(0.98, 0.3, 0.24), new THREE.MeshLambertMaterial({ color: '#fff' }), 44), yellow = new THREE.Color('#d9b321'), jet = new THREE.Color('#25272a'); for (let i = 0; i < 44; i++) { const s = 1200 + i * 1.02, p = at(s, -ROAD_HALF - 0.5); o.position.set(p.x, p.y + 0.08, p.z); o.scale.setScalar(1); o.rotation.set(0, -up.at(s).psi, 0); o.updateMatrix(); kerb.setMatrixAt(i, o.matrix); kerb.setColorAt(i, i % 2 ? yellow : jet); } kerb.receiveShadow = true; kerb.frustumCulled = false; root.add(kerb);
+      for (let s = 1150; s < 1236; s += 6) keepClear([at(s, -8)], 3); keepClear([b.localToWorld(new V(-9, 0, 1)), b.localToWorld(new V(12, 0, 5))], 2); }
     // The tall board facing the straight before the next right-hand bend.
     const p = at(1001, -11.5), look = at(900, -1), g = new THREE.Group(), white2 = mat('#eceeed'), w = 6.2, h = 10.4, low = 3; g.position.set(p.x, ground.at(p.x, p.z).y, p.z); g.rotation.y = Math.atan2(look.x - p.x, look.z - p.z); root.add(g);
     const poster = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lit(peak())); poster.position.set(0, low + h / 2, 0.02); g.add(poster); box(g, 0, low + h / 2, -0.08, w, h, 0.12, mat('#777c7f')); for (const k of [-1, 1]) { box(g, k * (w / 2 + 0.45), low + h / 2, 0, 0.42, h + 1.7, 0.42, white2); box(g, 0, low + h / 2 + k * (h / 2 + 0.65), 0, w + 1.3, 0.42, 0.42, white2); }
@@ -90,6 +97,19 @@ function skyworlds(kind: 0 | 1) {
     g.textBaseline = 'alphabetic'; g.textAlign = 'left'; const line = (t: string, x: number, yy: number, s: number, c: string, m: number) => { g.font = `600 ${s}px ${F}`; g.lineJoin = 'round'; g.lineWidth = s * 0.09; g.strokeStyle = kind ? 'rgba(80,15,60,.75)' : 'rgba(8,10,50,.75)'; g.strokeText(t, x, yy, m); g.fillStyle = c; g.fillText(t, x, yy, m); };
     if (!kind) { line('GENTING', 60, 190, 130, '#ffffff', 700); line('SKYWORLDS', 60, 372, 206, '#ffd23f', 850); line('Outdoor theme park at the peak', 64, 456, 64, '#ffffff', 800); }
     else { line('HOLD ON', 60, 190, 172, '#ffffff', 700); line('TIGHT!', 60, 360, 190, '#fff06b', 640); line('Genting SkyWorlds', 64, 650, 86, '#ffffff', 700); }
+  });
+}
+
+/** Original artwork in the layout of the real board: large type on white at the left, a picture at the right. */
+function outlet() {
+  return tex(1536, 773, (g) => {
+    const W = 1536, H = 773, F = '"Barlow Condensed", "Arial Narrow", sans-serif', line = (t: string, y: number, s: number, c: string, w = 600) => { g.font = `${w} ${s}px ${F}`; g.fillStyle = c; g.fillText(t, 56, y, 730); }; g.fillStyle = '#f5f4f1'; g.fillRect(0, 0, W, H);
+    line('DISCOVER MORE', 150, 138, '#26262b'); line('FOR LESS', 282, 138, '#8b5a86'); line('Up to 65% off', 380, 78, '#26262b'); line('Outlet shopping in the hills', 520, 62, '#4a4a52'); line('Fashion, sports and gifts', 590, 62, '#4a4a52'); line('Genting Highlands', 706, 76, '#8b5a86');
+    const x0 = 820, sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#b9d8e6'); sky.addColorStop(1, '#f3eee0'); g.fillStyle = sky; g.fillRect(x0, 0, W - x0, H);
+    for (const [y, a, c] of [[430, 60, '#9dbfae'], [520, 46, '#6f9f86'], [610, 34, '#47795f']] as [number, number, string][]) { g.fillStyle = c; g.beginPath(); g.moveTo(x0, H); for (let x = x0; x <= W; x += 12) g.lineTo(x, y - Math.sin((x - x0) * 0.0072 + y) * a); g.lineTo(W, H); g.fill(); }
+    // Three shopping bags with rope handles.
+    for (const [x, y, w, h, c, d] of [[900, 330, 210, 330, '#8b5a86', '#6d4369'], [1260, 370, 200, 290, '#e0a23c', '#b67d24'], [1060, 250, 250, 440, '#f7f4ec', '#d5cfc0']] as [number, number, number, number, string, string][]) { g.fillStyle = 'rgba(20,40,30,.22)'; g.beginPath(); g.ellipse(x + w / 2 + 14, y + h, w * 0.66, 20, 0, 0, 7); g.fill(); g.strokeStyle = d; g.lineWidth = 9; g.beginPath(); g.arc(x + w * 0.42, y + 6, w * 0.22, Math.PI, 0); g.stroke(); g.fillStyle = c; g.fillRect(x, y, w * 0.84, h); g.fillStyle = d; g.beginPath(); g.moveTo(x + w * 0.84, y); g.lineTo(x + w, y + 24); g.lineTo(x + w, y + h - 24); g.lineTo(x + w * 0.84, y + h); g.fill(); }
+    g.fillStyle = '#8b5a86'; g.beginPath(); g.moveTo(1090, 560); g.lineTo(1150, 440); g.lineTo(1184, 500); g.lineTo(1204, 470); g.lineTo(1246, 560); g.fill();
   });
 }
 
