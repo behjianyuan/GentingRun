@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { Car } from './car';
 import { CarSpec, tyreRadius } from './cars';
+import { ALMERA } from './almera';
 import { buildBody, Design, wheel } from './body';
 import { CITY } from './city';
+import { CIVIC } from './civic';
 import { MAZDA3 } from './mazda3';
 import { S70 } from './s70';
+import { VIOS } from './vios';
 
-const design = (s: CarSpec): Design | null => s.id.startsWith('mazda3') ? MAZDA3[s.body === 'hatch' ? 'hatch' : 'sedan'] : s.id === 'city' ? CITY : s.id === 's70' ? S70 : null;
+const design = (s: CarSpec): Design | null => s.id.startsWith('mazda3') ? MAZDA3[s.body === 'hatch' ? 'hatch' : 'sedan'] : s.id === 'city' ? CITY : s.id.startsWith('civic') ? CIVIC : s.id === 's70' ? S70 : s.id === 'vios' ? VIOS : s.id === 'almera' ? ALMERA : null;
 
 /** Simplified shape built from each car's real length, width, height and wheelbase. Faces +x. No maker badges. */
 export class CarModel {

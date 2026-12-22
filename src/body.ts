@@ -10,7 +10,7 @@ import { CarSpec, tyreRadius } from './cars';
 export type P3 = [number, number, number]; export type Row = P3[]; export type View = 'side' | 'top' | 'nose' | 'rear';
 export interface Design {
   key: string; rows: Row[]; /** Row where the back of the car begins. */ tail: number; tailX: number; noseX: number; arch: number;
-  paint: (sheet: Sheet, rows: Row[]) => void; rim: 'ten' | 'blade'; handles: { x: number; y: number; z: number }[]; mirror: P3; trim: 'paint' | 'black'; pipes: number; fin: P3; spoiler?: P3[];
+  paint: (sheet: Sheet, rows: Row[]) => void; rim: 'ten' | 'blade' | 'seven' | 'twin' | 'split'; handles: { x: number; y: number; z: number }[]; mirror: P3; trim: 'paint' | 'black'; pipes: number; /** Exhaust on the right only. */ onePipe?: boolean; fin: P3; spoiler?: P3[];
 }
 
 /** Smooth curve through points, spaced by distance so that uneven spacing never bulges. */
@@ -36,14 +36,15 @@ type Ctx = CanvasRenderingContext2D;
 /** Paint, lamp glow and gloss for one body. Outlines are smooth; a third value of 1 marks a sharp corner. */
 export class Sheet {
   readonly g: Ctx; readonly e: Ctx; readonly gloss: Ctx;
-  constructor(readonly rows: Row[], hex: string) { const make = (c: string) => { const k = document.createElement('canvas'); k.width = k.height = SIZE; const g = k.getContext('2d')!; g.fillStyle = c; g.fillRect(0, 0, SIZE, SIZE); return g; }; this.g = make(hex); this.e = make('#000'); this.gloss = make('#004c50'); }
+  constructor(readonly rows: Row[], readonly hex: string) { const make = (c: string) => { const k = document.createElement('canvas'); k.width = k.height = SIZE; const g = k.getContext('2d')!; g.fillStyle = c; g.fillRect(0, 0, SIZE, SIZE); return g; }; this.g = make(hex); this.e = make('#000'); this.gloss = make('#004c50'); }
   path(c: Ctx, pts: number[][], closed: boolean) {
     const n = pts.length; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
     for (let i = 0; i < (closed ? n : n - 1); i++) { const at = (j: number) => closed ? pts[(j + n) % n] : pts[Math.min(n - 1, Math.max(0, j))], p = at(i), q = at(i + 1), o = p[2] ? p : at(i - 1), r = q[2] ? q : at(i + 2); c.bezierCurveTo(p[0] + (q[0] - o[0]) / 6, p[1] + (q[1] - o[1]) / 6, q[0] - (r[0] - p[0]) / 6, q[1] - (r[1] - p[1]) / 6, q[0], q[1]); }
     if (closed) c.closePath();
   }
   at(view: View, a: number, b: number) { return place(view, view === 'side' ? [a, b, 0] : view === 'top' ? [a, 0, b] : [0, b, a]); }
-  private pts(view: View, p: number[][]) { return p.map((q) => [...this.at(view, q[0], q[1]), q[2] ?? 0]); }
+  /** Shapes that reach the centre line of the top view run a little past it, so no bare paint shows along the join. */
+  private pts(view: View, p: number[][]) { return p.map((q) => { const [x, y] = this.at(view, q[0], q[1]); return [x, view === 'top' && !q[1] ? y - 14 : y, q[2] ?? 0]; }); }
   fill = (c: Ctx, view: View, p: number[][], style: string, line?: [string, number]) => { this.path(c, this.pts(view, p), true); c.fillStyle = style; c.fill(); if (line) { c.strokeStyle = line[0]; c.lineWidth = line[1]; c.stroke(); } };
   stroke = (view: View, p: number[][], style: string, w: number, c = this.g) => { this.path(c, this.pts(view, p), false); c.strokeStyle = style; c.lineWidth = w; c.lineCap = 'round'; c.stroke(); };
   /** Window glass: dark and very glossy. */
@@ -77,12 +78,12 @@ const std = (color: string, roughness: number, metalness = 0, more = {}) => new 
 /** Wheel and tyre at the size printed on the sidewall. */
 export function wheel(t: CarSpec['tyre'], rim: Design['rim'], side: number) {
   const R = tyreRadius(t), r = (t.r * 25.4) / 2000, h = t.w / 2000, g = new THREE.Group(), lathe = (pts: number[][], m: THREE.MeshStandardMaterial) => { const k = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 56).rotateX(Math.PI / 2), m); k.castShadow = k.receiveShadow = true; g.add(k); }, two = { side: THREE.DoubleSide };
-  const dark = rim === 'blade', face = std(dark ? '#66605a' : '#b4b9bd', 0.3, 0.7), rimM = std(dark ? '#141516' : '#b4b9bd', 0.32, 0.6, two);
+  const seven = rim === 'seven', twin = rim === 'twin' || rim === 'split', dark = seven || twin || rim === 'blade', face = std(seven ? '#3a3d40' : twin ? '#c3c7ca' : dark ? '#66605a' : '#b4b9bd', 0.3, 0.7), rimM = std(dark ? '#141516' : '#b4b9bd', 0.32, 0.6, two);
   lathe([[r, -h * 0.93], [r + 0.03, -h], [r + (R - r) * 0.7, -h * 0.99], [R - 0.009, -h * 0.9], [R, -h * 0.74], [R, h * 0.74], [R - 0.009, h * 0.9], [r + (R - r) * 0.7, h * 0.99], [r + 0.03, h], [r, h * 0.93]], std('#141517', 0.86));
   lathe([[r + 0.004, h * 0.96], [r - 0.004, h * 0.98], [r - 0.012, h * 0.93], [r - 0.018, h * 0.45], [r - 0.022, -h * 0.93]], rimM); lathe([[0, 0], [r - 0.02, 0]], std('#121315', 0.8, 0, two)); lathe([[0, h * 0.48], [0.13, h * 0.48], [0.14, h * 0.36], [0.14, h * 0.18]], std('#4d5256', 0.4, 0.7, two));
   const spokes: THREE.BufferGeometry[] = [], under: THREE.BufferGeometry[] = [], L = r - 0.036 - 0.004;
   const bar = (a: number, w0: number, w1: number, lift: number, skew: number) => { const b = new THREE.BoxGeometry(L, 1, 0.028, 10, 1, 1), p = b.attributes.position; for (let k = 0; k < p.count; k++) { const q = p.getX(k) / L + 0.5; p.setX(k, 0.036 + q * L); p.setY(k, p.getY(k) * (w0 + (w1 - w0) * q) + skew * q * q); p.setZ(k, p.getZ(k) + h * 0.7 + lift + 0.02 * q * q); } b.computeVertexNormals(); return b.rotateZ(a); };
-  if (dark) for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; under.push(bar(a, 0.05, 0.115, -0.006, 0.05)); spokes.push(bar(a - 0.05, 0.02, 0.026, 0, 0.012), bar(a + 0.24, 0.012, 0.03, -0.001, 0.055)); } else for (let i = 0; i < 10; i++) spokes.push(bar(((i + (i % 2 ? -0.13 : 0.13)) / 10) * Math.PI * 2, 0.03, 0.026, 0, 0));
+  if (seven) for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; under.push(bar(a, 0.05, 0.046, -0.004, 0), bar(a - 0.03, 0.016, 0.03, -0.006, -0.022), bar(a + 0.03, 0.016, 0.03, -0.006, 0.022)); spokes.push(bar(a, 0.012, 0.036, 0.001, 0)); } else if (rim === 'split') for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; under.push(bar(a, 0.075, 0.15, -0.006, 0)); spokes.push(bar(a - 0.17, 0.024, 0.046, 0, -0.012), bar(a + 0.2, 0.012, 0.036, 0, 0.014)); } else if (twin) for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; under.push(bar(a, 0.034, 0.062, -0.005, 0)); spokes.push(bar(a - 0.055, 0.009, 0.013, 0, -0.006), bar(a + 0.055, 0.009, 0.013, 0, 0.006)); } else if (dark) for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; under.push(bar(a, 0.05, 0.115, -0.006, 0.05)); spokes.push(bar(a - 0.05, 0.02, 0.026, 0, 0.012), bar(a + 0.24, 0.012, 0.03, -0.001, 0.055)); } else for (let i = 0; i < 10; i++) spokes.push(bar(((i + (i % 2 ? -0.13 : 0.13)) / 10) * Math.PI * 2, 0.03, 0.026, 0, 0));
   for (const [q, m] of [[spokes, face], [under, rimM]] as const) if (q.length) { const s = new THREE.Mesh(mergeGeometries(q)!, m); s.castShadow = true; g.add(s); }
   lathe([[0, h * 0.94], [0.026, h * 0.93], [0.034, h * 0.85], [0.048, h * 0.78], [0.052, h * 0.56]], rimM); lathe([[0, h * 0.955], [0.022, h * 0.945]], std('#17191b', 0.4)); if (side < 0) g.rotation.x = Math.PI; return g;
 }
@@ -97,7 +98,7 @@ export function buildBody(d: Design, s: CarSpec): Built {
   const lamp = coat({ emissiveMap: t.glow, emissive: '#fff4d8', emissiveIntensity: 0.9 }), brake = coat({ emissiveMap: t.glow, emissive: '#ff1a12', emissiveIntensity: 0.25 });
   const shell = new THREE.Mesh(skin(d), [lamp, coat(), brake]); shell.castShadow = shell.receiveShadow = true; out.push(shell);
   const add = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => { const k = new THREE.Mesh(g, m); k.position.set(x, y, z); k.castShadow = true; out.push(k); return k; };
-  const dark = std('#0c0d0e', 0.95), paint = new THREE.MeshPhysicalMaterial({ color: s.paint.hex, roughness: 0.3, metalness: s.paint.metal * 0.6, clearcoat: 1, clearcoatRoughness: 0.04 }), trim = d.trim === 'paint' ? paint : new THREE.MeshPhysicalMaterial({ color: '#0b0c0d', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const dark = std('#0c0d0e', 0.95), paint = new THREE.MeshPhysicalMaterial({ color: s.paint.hex, roughness: 0.3, metalness: s.paint.metal * 0.6, clearcoat: 1, clearcoatRoughness: 0.04 }), gloss = new THREE.MeshPhysicalMaterial({ color: '#0b0c0d', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 }), trim = d.trim === 'paint' ? paint : gloss;
   // Floor and wheel wells stop daylight showing through.
   const gap = AX * 2 - d.arch * 2 - 0.05, w = s.w; add(new THREE.BoxGeometry(gap, 0.1, w - 0.2), dark, 0, 0.27, 0); add(new THREE.BoxGeometry(d.noseX - AX - 0.12, 0.1, 1.02), dark, (d.noseX + AX) / 2 - 0.08, 0.28, 0); add(new THREE.BoxGeometry(-d.tailX - AX - 0.12, 0.1, 1.02), dark, (d.tailX - AX) / 2 + 0.08, 0.31, 0); add(new THREE.BoxGeometry(3.6, 0.2, 1), dark, 0, 0.42, 0);
   const well = std('#0c0d0e', 0.95, 0, { side: THREE.DoubleSide });
@@ -107,9 +108,9 @@ export function buildBody(d: Design, s: CarSpec): Built {
     // Mirrors: smooth cap on a black foot. Handles: slim rounded bars.
     const cap = new THREE.SphereGeometry(1, 28, 18), p = cap.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setXYZ(i, x < 0 ? Math.max(x, -0.55) * 0.09 : x * 0.13, p.getY(i) * 0.072, p.getZ(i) * 0.115 * (1 - 0.18 * Math.max(0, x))); } cap.computeVertexNormals(); add(cap, trim, mx, my, z * mz).rotation.y = z * -0.12; add(new THREE.BoxGeometry(0.012, 0.1, 0.17), std('#10161b', 0.05, 0.6), mx - 0.055, my, z * mz); add(new THREE.CapsuleGeometry(0.022, 0.12, 4, 10).rotateX(Math.PI / 2), dark, mx + 0.01, my - 0.055, z * (mz - 0.105));
     for (const q of d.handles) add(new THREE.CapsuleGeometry(0.0145, 0.17, 6, 14).rotateZ(Math.PI / 2 - 0.03), trim, q.x, q.y, z * q.z).scale.z = 0.9;
-    if (d.pipes) { add(new THREE.CylinderGeometry(0.041, 0.041, 0.16, 24, 1, true).rotateZ(Math.PI / 2), std('#c4c9cc', 0.2, 0.85, { side: THREE.DoubleSide }), d.tailX + 0.19, 0.262, z * d.pipes); add(new THREE.CircleGeometry(0.039, 20).rotateY(-Math.PI / 2), dark, d.tailX + 0.15, 0.262, z * d.pipes); }
+    if (d.pipes && !(d.onePipe && z < 0)) { add(new THREE.CylinderGeometry(0.041, 0.041, 0.16, 24, 1, true).rotateZ(Math.PI / 2), std('#c4c9cc', 0.2, 0.85, { side: THREE.DoubleSide }), d.tailX + 0.19, 0.262, z * d.pipes); add(new THREE.CircleGeometry(0.039, 20).rotateY(-Math.PI / 2), dark, d.tailX + 0.15, 0.262, z * d.pipes); }
   }
   add(new THREE.ConeGeometry(0.055, 0.075, 4, 1).scale(1.5, 1, 0.32), trim, ...d.fin).rotation.z = 0.35;
-  if (d.spoiler) { const c = new THREE.CatmullRomCurve3(d.spoiler.map((p) => new THREE.Vector3(...p))); const g = new THREE.TubeGeometry(c, 60, 0.02, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = 1 - Math.min(1, Math.max(0, (Math.abs(p.getZ(i)) - 0.4) / 0.13)); p.setX(i, p.getX(i) + (p.getY(i) > d.spoiler[Math.floor(d.spoiler.length / 2)][1] ? -0.028 * q : 0.02)); } g.computeVertexNormals(); add(g, trim); }
+  if (d.spoiler) { const c = new THREE.CatmullRomCurve3(d.spoiler.map((p) => new THREE.Vector3(...p))); const g = new THREE.TubeGeometry(c, 60, 0.02, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = 1 - Math.min(1, Math.max(0, (Math.abs(p.getZ(i)) - 0.4) / 0.13)); p.setX(i, p.getX(i) + (p.getY(i) > d.spoiler[Math.floor(d.spoiler.length / 2)][1] ? -0.028 * q : 0.02)); } g.computeVertexNormals(); add(g, gloss); }
   return { body: out, wheels: [[AX, -1], [AX, 1], [-AX, -1], [-AX, 1]].map(([x, z]) => ({ x, y: R, z: (z * s.track[x > 0 ? 0 : 1]) / 2, mesh: wheel(s.tyre, d.rim, z) })), lamp, brake };
 }
