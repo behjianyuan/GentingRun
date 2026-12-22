@@ -158,12 +158,14 @@ export class Car {
 }
 
 /** Simple driver used for the attract mode and for automated full-route tests. */
-export function autopilot(car: Car, comfort = 4.2, vmax = 22): Controls {
+export function autopilot(car: Car, comfort = 4.2, vmax = 22, ahead?: { gap: number; v: number }): Controls {
   const p = car.path, v = Math.max(0, car.vx);
   let target = vmax;
   for (let d = 0; d < 130; d += 4) { const k = Math.abs(p.at(car.s + d).curv); target = Math.min(target, Math.sqrt(comfort / Math.max(k, 1e-3) + 2 * 1.9 * Math.max(0, d - 6))); }
   if (car.gate !== null && car.gate > car.s) target = Math.min(target, Math.sqrt(2 * 1.9 * Math.max(0, car.gate - car.s - car.spec.l / 2 - 3)));
-  const look = 5 + v * 0.55, q = p.at(car.s + look), near = p.plaza ? clamp((75 - Math.abs(car.s + look - p.plaza.s)) / 45, 0, 1) : 0, lane = -1.2 - 1.05 * near;
+  // Keep a safe gap to the vehicle in front, and stay in lane when there is other traffic.
+  if (ahead && ahead.gap < 120) target = Math.min(target, ahead.gap < 3 ? 0 : Math.sqrt(ahead.v ** 2 + 2 * 1.9 * Math.max(0, ahead.gap - 3.5 - v * 0.9)));
+  const look = 5 + v * 0.55, q = p.at(car.s + look), near = p.plaza ? clamp((75 - Math.abs(car.s + look - p.plaza.s)) / 45, 0, 1) : 0, lane = ahead ? -2.15 - 0.1 * near : -1.2 - 1.05 * near;
   const dx = q.x - Math.sin(q.psi) * lane - car.x, dz = q.z + Math.cos(q.psi) * lane - car.z;
   const al = angDiff(Math.atan2(dz, dx), car.psi), want = Math.atan((2 * car.spec.wb * Math.sin(al)) / Math.hypot(dx, dz));
   const lock = maxLock(car.spec.wb, v), e = target - v;

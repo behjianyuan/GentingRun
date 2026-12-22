@@ -39,6 +39,7 @@ R puts the car back on the road, M mutes, Esc returns to the menu.
 - Paint names and codes are the makers'. On-screen colours are visual matches, because makers do not publish RGB values.
 - The toll is at its mapped position and charges the car rate of RM5, in force since 28 May 2026. The plaza is modelled on a photograph and laid out by eye from a satellite view; eight lanes is an estimate.
 - The entrance sign, guard house, billboards, dividers, corner pavilion, Genting Permai shops and castle guard posts are modelled on photographs. Billboard artwork and shop names are invented, and most tower heights are estimates.
+- Traffic is simulated, not live. Vehicles keep a safe gap, slow for bends, overtake on the right, pick a toll lane and pay. The Light, Normal and Busy levels are estimates, not counts.
 - At night each lamp near the car is a real light with its own shadow, so shadows shorten, darken and swap from lamp to lamp. Lamp positions are evenly spaced every 32 m, not surveyed.
 - Building footprints are real. Many heights, and all façades, are approximations.
 

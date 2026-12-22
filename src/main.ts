@@ -12,6 +12,8 @@ import { Ground, RouteData } from './ground';
 import { Input } from './input';
 import { angDiff, clamp, Path, plazaAt } from './path';
 import { TOLL_FEE, TollGate, TollPlaza } from './toll';
+import { Level, LEVELS, Traffic } from './traffic';
+import { TrafficView } from './trafficView';
 import { World } from './world';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
@@ -44,18 +46,21 @@ async function boot() {
     text('carname', c.name); text('variant', c.variant); text('count', `${pick + 1} of ${CARS.length}`); text('power', `${Math.round(c.hp)} hp`); text('torque', `${c.nm} Nm`); text('weight', `${c.kg.toLocaleString('en')} kg`); text('box', c.boxName);
     text('sprint', c.sprint ? `${c.sprint} s` : 'Not published'); text('top', c.top ? `${c.top} km/h` : 'Not published'); text('paint', c.paint.name + (c.paint.code ? `, ${c.paint.code}` : '')); $('swatch').style.background = c.paint.hex;
   };
+  const traffic = new Traffic(up, down, gate.s), cars = new TrafficView(traffic); world.scene.add(cars.root); let level: Level = 'normal', knock = 0;
+  const setLevel = (l: Level) => { level = l; localStorage.setItem('traffic', l); traffic.set(l, car); document.querySelectorAll<HTMLInputElement>('[name=traffic]').forEach((r) => { r.checked = r.value === l; }); };
+  document.querySelectorAll<HTMLInputElement>('[name=traffic]').forEach((r) => { r.onchange = () => setLevel(r.value as Level); });
   let daytime: Daytime = 'day';
-  const setDaytime = (d: Daytime) => { daytime = d; localStorage.setItem('daytime', d); world.setDaytime(d); renderer.toneMappingExposure = world.exposure; model.lights(MOODS[d].lamps > 0); document.querySelectorAll<HTMLInputElement>('[name=daytime]').forEach((r) => { r.checked = r.value === d; }); };
+  const setDaytime = (d: Daytime) => { daytime = d; localStorage.setItem('daytime', d); world.setDaytime(d); renderer.toneMappingExposure = world.exposure; model.lights(MOODS[d].lamps > 0); cars.setDark(MOODS[d].lamps); document.querySelectorAll<HTMLInputElement>('[name=daytime]').forEach((r) => { r.checked = r.value === d; }); };
   document.querySelectorAll<HTMLInputElement>('[name=daytime]').forEach((r) => { r.onchange = () => setDaytime(r.value as Daytime); });
   $('prev').onclick = () => choose(pick - 1); $('next').onclick = () => choose(pick + 1);
 
   let state: State = 'loading', time = 0, clock = 0, startS = 40, shake = 0, snap = true, camYaw = 0; const gohtongS = data.gohtong * data.step, finishS = up.length - 45;
   const setState = (s: State) => { state = s; document.body.dataset.state = s; frameTitle(); };
-  const jump = (s: number) => { car.place(s); world.stream(car.x, car.z, true); snap = true; };
+  const jump = (s: number) => { car.place(s); traffic.reset(car); world.stream(car.x, car.z, true); snap = true; };
   const begin = (s: number) => { startS = s; time = 0; jump(s); gate.reset(s); notice = 0; sound.start(); setState('drive'); (document.activeElement as HTMLElement | null)?.blur(); };
   const title = () => { jump(13600); car.vx = 12; setState('title'); };
   $('full').onclick = () => begin(40); $('summit').onclick = () => begin(gohtongS + 330); $('again').onclick = () => begin(startS); $('back').onclick = title;
-  input.onKey = (k) => { if (k === 'KeyT') setDaytime(DAYTIMES[(DAYTIMES.indexOf(daytime) + 1) % DAYTIMES.length]); if (k === 'KeyR' && state === 'drive') { car.place(car.s); snap = true; } const radio = document.activeElement instanceof HTMLInputElement; if (state === 'title' && !radio && k === 'ArrowLeft') choose(pick - 1); if (state === 'title' && !radio && k === 'ArrowRight') choose(pick + 1); if (k === 'KeyM') sound.toggle(); if (k === 'Escape' && state !== 'title') title(); };
+  input.onKey = (k) => { if (k === 'KeyT') setDaytime(DAYTIMES[(DAYTIMES.indexOf(daytime) + 1) % DAYTIMES.length]); if (k === 'KeyR' && state === 'drive') { car.place(car.s); traffic.up.clearNear(car.s, 9); snap = true; } const radio = document.activeElement instanceof HTMLInputElement; if (state === 'title' && !radio && k === 'ArrowLeft') choose(pick - 1); if (state === 'title' && !radio && k === 'ArrowRight') choose(pick + 1); if (k === 'KeyM') sound.toggle(); if (k === 'Escape' && state !== 'title') title(); };
 
   // Route line in the corner, north up.
   const box = (() => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < up.n; i++) { a = Math.min(a, up.x(i)); b = Math.max(b, up.x(i)); c = Math.min(c, up.z(i)); d = Math.max(d, up.z(i)); } return { a, b, c, d }; })();
@@ -97,13 +102,13 @@ async function boot() {
   const strips = rumbleStrips(gohtongS); world.scene.add(makeRumble(up, strips)); let slow = 0, struck = 0;
   const tick = (dt: number) => {
     clock += dt;
-    const ctl = state === 'title' || auto ? autopilot(car, auto ? 4.2 : 3, auto ? 22 : 13) : state === 'drive' ? input.read(dt) : { steer: 0, throttle: 0, brake: 1 };
-    const was = gate.paid, gap = gate.update(car, dt); if (gate.paid && !was) notice = 3.5; notice = Math.max(0, notice - dt); plaza.show(gate.open, gate.paid, car.lat, clock);
+    const ctl = state === 'title' || auto ? autopilot(car, auto ? 4.2 : 3, auto ? 22 : 13, level === 'off' ? undefined : traffic.ahead(car)) : state === 'drive' ? input.read(dt) : { steer: 0, throttle: 0, brake: 1 };
+    const was = gate.paid, gap = gate.update(car, dt); if (gate.paid && !was) notice = 3.5; notice = Math.max(0, notice - dt); plaza.show(gate.open, gate.paid, car.lat, clock, traffic.up.arms);
     const ask = !gate.paid && gap < 260 && gap > -2; $('toll').hidden = state !== 'drive' || !(ask || notice > 0); if (ask) text('toll', gap > 12 ? `Toll ahead. Stop at the barrier to pay ${TOLL_FEE}` : `Stop here to tap, ${TOLL_FEE}`); else if (notice > 0) text('toll', `${TOLL_FEE} paid. Drive on`);
-    const s0 = car.s; car.update(dt, ctl); for (const h of strikes(strips, s0, car.s, car.spec.wb, dt)) { struck++; model.jolt(h.axle); if (state === 'drive') sound.stripe(Math.abs(car.vx), h.delay, h.axle === 1); }
+    const s0 = car.s; car.update(dt, ctl); traffic.update(dt, car); knock -= dt; if (car.impact > 0.9 && knock < 0 && state === 'drive') { sound.crash(car.impact); knock = 0.25; } for (const h of strikes(strips, s0, car.s, car.spec.wb, dt)) { struck++; model.jolt(h.axle); if (state === 'drive') sound.stripe(Math.abs(car.vx), h.delay, h.axle === 1); }
     if (state === 'title' && car.s > up.length - 200) jump(13600);
     if (state === 'drive') { time += dt; hud(dt); if (car.s >= finishS) { text('result', `${((finishS - startS) / 1000).toFixed(1)} km and ${Math.round(car.y - up.at(startS).y)} m of climbing in ${fmt(time)}.${startS < gate.s ? ` Toll paid: ${TOLL_FEE}.` : ''}`); setState('end'); camYaw = hotel ? -2.2 : car.psi + 2.4; if (hotel) world.fog.density = 0.0008; } }
-    model.update(car, dt, camera(dt)); world.stream(car.x, car.z); focus.set(car.x, car.y, car.z); if (state === 'end' && hotel) focus.copy(hotel); world.atmosphere(cam.position, focus, car.s, clock, dt, state === 'end'); sound.update(car, state === 'drive');
+    model.update(car, dt, camera(dt)); cars.update(cam.position, clock, dt); world.stream(car.x, car.z); focus.set(car.x, car.y, car.z); if (state === 'end' && hotel) focus.copy(hotel); world.atmosphere(cam.position, focus, car.s, clock, dt, state === 'end'); sound.update(car, state === 'drive');
   };
   let auto = false, last = performance.now();
   const frame = (now: number) => {
@@ -112,7 +117,7 @@ async function boot() {
     slow = raw > 0.024 && raw < 0.2 ? slow + raw : Math.max(0, slow - raw * 2); if (slow > 2.5 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.82); slow = 0; resize(); }
     requestAnimationFrame(frame);
   };
-  if (import.meta.env.DEV) Object.assign(window, { game: { data, gate, strips, get struck() { return struck; }, setDaytime, model, ground, down, get car() { return car; }, choose, world, renderer, cam, tick, begin, jump, up, set auto(v: boolean) { auto = v; }, get ratio() { return ratio; }, render: () => renderer.render(world.scene, cam) } });
-  const wanted = localStorage.getItem('daytime') as Daytime; choose(pick); setDaytime(DAYTIMES.includes(wanted) ? wanted : 'day'); title(); world.fog.density = 0.0015; ($('full') as HTMLButtonElement).disabled = ($('summit') as HTMLButtonElement).disabled = false; requestAnimationFrame(frame);
+  if (import.meta.env.DEV) Object.assign(window, { game: { traffic, cars, setLevel, data, gate, strips, get struck() { return struck; }, setDaytime, model, ground, down, get car() { return car; }, choose, world, renderer, cam, tick, begin, jump, up, set auto(v: boolean) { auto = v; }, get ratio() { return ratio; }, render: () => renderer.render(world.scene, cam) } });
+  const wanted = localStorage.getItem('daytime') as Daytime; const flow = localStorage.getItem('traffic') as Level; if (flow in LEVELS) level = flow; choose(pick); setLevel(level); setDaytime(DAYTIMES.includes(wanted) ? wanted : 'day'); title(); world.fog.density = 0.0015; ($('full') as HTMLButtonElement).disabled = ($('summit') as HTMLButtonElement).disabled = false; requestAnimationFrame(frame);
 }
 boot().catch((e) => { console.error(e); $('lede').textContent = 'The game could not start. Check that your browser has WebGL (hardware acceleration) turned on, then reload.'; });

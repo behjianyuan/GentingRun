@@ -91,9 +91,9 @@ export class TollPlaza {
   }
 
   /** Raises only the arm of the lane the car is in. */
-  show(open: number, paid: boolean, lat: number, time: number) {
-    const pl = this.path.plaza!, lane = Math.round(this.path.laneCentre(lat) / pl.pitch + (pl.lanes - 1) / 2), k = open * open * (3 - 2 * open);
-    this.arms.forEach((a, i) => { a.rotation.x = i === lane ? -k * 1.45 : 0; this.lamps[i].color.set(i === lane && paid ? '#23f06a' : '#ff2a1c'); });
+  show(open: number, paid: boolean, lat: number, time: number, others: number[] = []) {
+    const pl = this.path.plaza!, lane = Math.round(this.path.laneCentre(lat) / pl.pitch + (pl.lanes - 1) / 2), ease = (t: number) => t * t * (3 - 2 * t);
+    this.arms.forEach((a, i) => { const t = Math.max(i === lane ? open : 0, others[i] ?? 0); a.rotation.x = -ease(t) * 1.45; this.lamps[i].color.set((i === lane && paid) || t > 0.05 ? '#23f06a' : '#ff2a1c'); });
     const now = new Date(), text = 'SELAMAT DATANG KE GENTING HIGHLANDS     ', step = Math.floor(time * 5) % text.length, key = `${step}${now.getMinutes()}`; if (key === this.led.last) return; this.led.last = key;
     const { g, t } = this.led; g.fillStyle = '#0b0d0e'; g.fillRect(0, 0, 768, 128); g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '500 76px Arial, sans-serif'; g.fillStyle = '#ff2f22'; g.fillText((text + text).slice(step, step + 19), 14, 46); g.font = '600 31px Arial, sans-serif'; g.fillStyle = '#38ff6a';
     g.fillText(`${now.toLocaleDateString('en-GB')} ${now.toLocaleDateString('en-GB', { weekday: 'long' })} ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`, 14, 105); t.needsUpdate = true;

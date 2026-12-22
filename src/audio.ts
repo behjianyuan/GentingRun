@@ -23,5 +23,11 @@ export class EngineSound {
     this.lp.frequency.setTargetAtTime(260 + car.rpm * 0.16 + car.throttle * 900, t, 0.05); this.out.gain.setTargetAtTime(on ? 0.05 + car.throttle * 0.09 : 0, t, 0.08); this.road.gain.setTargetAtTime(on ? Math.min(0.12, Math.abs(car.vx) * 0.004) : 0, t, 0.1);
   }
   stripe(speed: number, delay: number, rear: boolean) { if (this.ctx) thump(this.ctx, this.master, this.noise, this.ctx.currentTime + 0.005 + delay, speed, rear); }
+  /** Bodywork knock: a dull thud with a short crunch, louder with speed. */
+  crash(speed: number) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime, v = Math.min(1, speed / 11), o = c.createOscillator(), og = c.createGain(), n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.2); og.gain.setValueAtTime(0.5 * v, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.26); o.connect(og).connect(this.master); o.start(t); o.stop(t + 0.3);
+    n.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = 1300; f.Q.value = 0.6; g.gain.setValueAtTime(0.5 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2 + v * 0.3); n.connect(f).connect(g).connect(this.master); n.start(t, Math.random()); n.stop(t + 0.6);
+  }
   toggle() { this.muted = !this.muted; if (this.ctx) this.master.gain.value = this.muted ? 0 : 1; return this.muted; }
 }
