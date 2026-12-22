@@ -12,10 +12,12 @@ export class TollGate {
   constructor(readonly s: number) {}
   reset(from: number) { this.paid = from > this.s - 12; this.open = this.paid ? 1 : 0; this.wait = 0; }
   update(car: Car, dt: number) {
-    const gap = this.s - (car.s + car.spec.l / 2);
+    if (!car.path.plaza) { car.gate = null; return Infinity; } // only the uphill road has a toll
+    const gap = this.s - (car.s + car.spec.l / 2), above = gap < -1;
+    if (this.paid && gap > 45) this.paid = false; // back below it: the next climb is charged again
     if (!this.paid) { this.wait = gap < ZONE && gap > -1 && car.kmh < 4 ? this.wait + dt : 0; if (this.wait > TAP_TIME) this.paid = true; }
-    this.open = Math.min(1, Math.max(0, this.open + (this.paid ? dt / 0.8 : -dt)));
-    car.gate = this.open > 0.75 ? null : this.s;
+    this.open = Math.min(1, Math.max(0, this.open + (this.paid || (above && gap > -45) ? dt / 0.8 : -dt)));
+    car.gate = this.open > 0.75 || above ? null : this.s;
     return gap;
   }
 }

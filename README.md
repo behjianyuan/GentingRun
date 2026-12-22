@@ -23,13 +23,14 @@ npm run dev
 | Brake, then reverse | S or Down | Brake, right side |
 | Steer | A, D or Left, Right | Arrow buttons, left side |
 
-R puts the car back on the road, M mutes, Esc returns to the menu.
+Drive either road, either way. The divider opens about every 600 m for crossing over or turning round, and the two roads join at the top and bottom, so the drive never has to end. The toll is on the way up only. R puts the car back on the road, M mutes, Esc returns to the menu.
 
 ## How it works
 
 - `tools/` turns OpenStreetMap roads and buildings plus open elevation tiles into `public/data`. To rebuild: `node tools/fetch-osm.mjs`, `node tools/fetch-elevation.mjs`, `npm run data`.
 - `src/car.ts` is the physics: tyre slip, weight transfer, hill gravity and three gearbox types. `src/cars.ts` holds the 10 cars.
 - `src/body.ts` builds the smooth car bodies and wheels; `src/mazda3.ts`, `src/city.ts`, `src/civic.ts`, `src/vios.ts`, `src/almera.ts` and `src/s70.ts` hold each shape and its paintwork.
+- `src/network.ts` joins the roads into a loop and picks where the divider opens; `src/breaks.ts` draws the gaps, hatching and posts.
 - `src/world.ts` builds terrain, road, forest and buildings, streaming detail around the car.
 - `npm test` drives every car up the whole route and compares it with published figures.
 
@@ -41,6 +42,7 @@ R puts the car back on the road, M mutes, Esc returns to the menu.
 - First World Hotel (`src/firstWorld.ts`) uses the mapped outlines of its two towers, with colours, lift shafts and plaza roof from photographs. Its height and the exact roof layout are estimates, and the older photographs may not match the plaza roof today.
 - Gear ratios, redlines and drivetrain losses are estimates, tuned to match the published performance.
 - Paint names and codes are the makers'. On-screen colours are visual matches, because makers do not publish RGB values.
+- The divider breaks follow photographs in style, but their positions are chosen for straight, level road rather than surveyed. The turning loop at the top and the short link at the bottom are inventions that join the real roads.
 - The toll is at its mapped position and charges the car rate of RM5, in force since 28 May 2026. The plaza is modelled on a photograph and laid out by eye from a satellite view; eight lanes is an estimate.
 - The entrance sign, guard house, billboards, dividers, corner pavilion, Genting Permai shops and castle guard posts are modelled on photographs. The Yu Feng Shun Ling Gong temple comes from a satellite view only, so its walls and heights are guesses; the phone-mast bend, LED screen and SkyWorlds hoarding (`src/bends.ts`) come from street photographs. Billboard artwork and shop names are invented, and most tower heights are estimates.
 - Traffic is simulated, not live. Vehicles keep a safe gap, slow for bends, overtake on the right, pick a toll lane and pay. The Light, Normal and Busy levels are estimates, not counts.

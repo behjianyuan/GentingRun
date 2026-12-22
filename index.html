@@ -20,7 +20,7 @@
 </div>
 <main id="title">
   <h1>Genting Run</h1>
-  <p id="lede">Drive the real 18 km road from Genting Sempah to the top.</p>
+  <p id="lede">Drive the real road between Genting Sempah and the top, up or down.</p>
   <section id="picker" aria-label="Choose your car">
     <div class="pick"><button id="prev" aria-label="Previous car">◀</button><div aria-live="polite"><h2 id="carname">Proton S70</h2><p><span id="variant"></span></p><p id="size"></p></div><button id="next" aria-label="Next car">▶</button></div>
     <dl><div><dt>Power</dt><dd id="power"></dd></div><div><dt>Torque</dt><dd id="torque"></dd></div><div><dt>Weight</dt><dd id="weight"></dd></div><div><dt>Gearbox</dt><dd id="box"></dd></div><div><dt>0-100 km/h</dt><dd id="sprint"></dd></div><div><dt>Top speed</dt><dd id="top"></dd></div></dl>
@@ -32,11 +32,11 @@
   <fieldset id="flow" class="seg"><legend>Traffic</legend>
     <label><input type="radio" name="traffic" value="off" /><span>Off</span></label><label><input type="radio" name="traffic" value="light" /><span>Light</span></label><label><input type="radio" name="traffic" value="normal" checked /><span>Normal</span></label><label><input type="radio" name="traffic" value="busy" /><span>Busy</span></label>
   </fieldset></div>
-  <div class="starts"><button id="full" disabled><b>Genting Sempah</b><span>Full climb, 18 km</span></button><button id="summit" disabled><b>Gohtong Jaya</b><span>Steep half only, 9 km</span></button></div>
-  <p class="keys">Arrow keys or WASD to drive. R puts you back on the road, T changes the time of day, M mutes, Esc returns here.</p>
+  <div class="starts"><button id="full" disabled><b>Genting Sempah</b><span>Full climb, 18 km</span></button><button id="summit" disabled><b>Gohtong Jaya</b><span>Steep half only, 9 km</span></button><button id="descend" disabled><b>From the top</b><span>Downhill, 17 km, no toll</span></button></div>
+  <p class="keys">Arrow keys or WASD to drive. Turn round or cross over wherever the divider opens. R puts you back on the road, T changes the time of day, M mutes, Esc returns here.</p>
   <p class="credit">Road and buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Elevation: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a>.</p>
 </main>
-<section id="end"><h2>You made it to the top</h2><p id="result"></p><div class="starts"><button id="again"><b>Drive again</b><span>Same start</span></button><button id="back"><b>Change start</b><span>Back to the title</span></button></div></section>
+<section id="end"><h2>You made it to the top</h2><p id="result"></p><div class="starts"><button id="onward"><b>Keep driving</b><span>The road loops back down</span></button><button id="again"><b>Drive again</b><span>Same start</span></button><button id="back"><b>Change start</b><span>Back to the title</span></button></div></section>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -1,5 +1,9 @@
 import { CARS, CarSpec, torque, tyreRadius } from './cars';
+import { Network } from './network';
 import { angDiff, clamp, Path, ROAD_HALF } from './path';
+
+/** Angle to the road ignoring which way the car faces, from -90 to 90 degrees. */
+const fold = (e: number) => (e > Math.PI / 2 ? e - Math.PI : e < -Math.PI / 2 ? e + Math.PI : e);
 
 export interface Controls { throttle: number; brake: number; steer: number } // steer: -1 left .. 1 right
 export { ROAD_HALF };
@@ -24,7 +28,7 @@ export class Car {
   /** Top speed in m/s: the published figure, or where power meets drag if none is published. */
   /** Loaded tyres roll slightly smaller than their printed size. */
   readonly rw: number; readonly vmax: number; private cda = CDA;
-  constructor(readonly path: Path, readonly spec: CarSpec = CARS[0]) {
+  constructor(public path: Path, readonly spec: CarSpec = CARS[0], readonly net?: Network) {
     this.rw = tyreRadius(spec.tyre) * 0.97;
     let v = 20; while (v < 62 && spec.hp * 745.7 * spec.eff > (0.5 * 1.2 * CDA * v * v + 0.013 * spec.kg * G) * v) v += 0.1;
     // Published top speeds imply how slippery the car is: trim drag where the default would fall short.
@@ -32,10 +36,15 @@ export class Car {
     this.vmax = spec.top ? spec.top / 3.6 : Math.min(v, 58);
   }
 
-  place(s: number, lat = -1.8) {
+  /** 1 when facing up the road as it is stored, -1 when facing down it. */
+  get dir(): 1 | -1 { return Math.cos(angDiff(this.psi, this.path.at(this.s).psi)) < 0 ? -1 : 1; }
+
+  /** Puts the car in the left lane, facing up (1) or down (-1) the road. */
+  place(s: number, lat?: number, dir: 1 | -1 = 1) {
+    lat ??= -1.8 * dir;
     const pl = this.path.plaza; if (pl && s > pl.from - 25 && s < pl.to + 5) lat = this.path.laneCentre(lat);
     const p = this.path.at(s);
-    Object.assign(this, { s, lat, psi: p.psi, x: p.x - Math.sin(p.psi) * lat, z: p.z + Math.cos(p.psi) * lat, y: p.y, grade: p.grade, vx: 0, vy: 0, r: 0, steer: 0, ax: 0, ay: 0, gear: 1, rpm: IDLE, reverse: false, slip: 0, impact: 0 });
+    Object.assign(this, { s, lat, psi: dir > 0 ? p.psi : p.psi + Math.PI, x: p.x - Math.sin(p.psi) * lat, z: p.z + Math.cos(p.psi) * lat, y: p.y, grade: p.grade, vx: 0, vy: 0, r: 0, steer: 0, ax: 0, ay: 0, gear: 1, rpm: IDLE, reverse: false, slip: 0, impact: 0 });
   }
   get kmh() { return Math.abs(this.vx) * 3.6; }
 
@@ -60,7 +69,7 @@ export class Car {
     const g = c.gears, n = this.gear, now = wheel * g[n - 1] * c.final;
     this.rpm += (clamp(now, IDLE + th * 1500 * clamp(1 - now / 3200, 0, 1), c.redline + 50) - this.rpm) * Math.min(1, dt * 14);
     if (this.sinceShift > 0.6) {
-      const up = Math.min(c.redline - 250, 1900 + th * (c.redline - 2150) + Math.max(0, this.grade) * 9000); // holds low gears on the climb
+      const up = Math.min(c.redline - 250, 1900 + th * (c.redline - 2150) + Math.max(0, this.grade * this.dir) * 9000); // holds low gears on the climb
       const t = c.box === 'dct' ? 0.08 : 0.2;
       if (n < g.length && now > up) { this.gear++; this.sinceShift = 0; this.shift = t; }
       else if (n > 1 && ((now * g[n - 2]) / g[n - 1] < up * 0.86 || now < 1200)) { this.gear--; this.sinceShift = 0; this.shift = t; }
@@ -125,10 +134,24 @@ export class Car {
 
   private contact(dt: number) {
     const t = this.path.track(this.x, this.z, this.s); this.s = t.s; this.lat = t.lat;
-    const p = this.path.at(this.s), e = angDiff(this.psi, p.psi);
-    this.y = p.y; this.grade = p.grade;
-    const lim = this.path.halfAt(this.s) + 0.75 - (this.spec.w / 2) * Math.abs(Math.cos(e)) - (this.spec.l / 2 - 0.1) * Math.abs(Math.sin(e)), side = Math.sign(this.lat), over = Math.abs(this.lat) - lim;
+    if (this.net && (t.s < 0.01 || t.s > this.path.length - 0.01)) { // rolled off the end of one road onto the next
+      const q = this.net.resolve(this.path, t.s < 1 ? -0.5 : this.path.length + 0.5), r = q.path.track(this.x, this.z, q.s);
+      if (r.s > 0.2 && r.s < q.path.length - 0.2) { this.path = q.path; this.s = r.s; this.lat = r.lat; }
+    }
+    let edge = this.path.halfAt(this.s) + 0.75, gap = this.net?.beside(this.path, this.s, this.lat), taper = false, blend = 0, yb = 0;
+    if (gap) { // beside a break in the divider: whichever road is nearer is the one the car is on
+      const o = gap.other.track(this.x, this.z, gap.at), wide = Math.abs(o.lat) + Math.abs(this.lat);
+      if (Math.abs(o.lat) < Math.abs(this.lat)) { const was = this.path; [this.path, gap.at, this.s, this.lat] = [gap.other, this.s, o.s, o.lat]; gap.other = was; }
+      edge = gap.open >= 1 ? Infinity : edge + (wide / 2 - edge) * gap.open; taper = gap.open < 1;
+      blend = clamp((Math.abs(this.lat) - ROAD_HALF) / Math.max(0.1, wide - 2 * ROAD_HALF), 0, 1); yb = gap.other.at(gap.at).y;
+    }
+    const p = this.path.at(this.s), e = angDiff(this.psi, p.psi), tilt = fold(e);
+    this.y = p.y + (yb - p.y) * blend; this.grade = p.grade;
+    const lim = edge - (this.spec.w / 2) * Math.abs(Math.cos(e)) - (this.spec.l / 2 - 0.1) * Math.abs(Math.sin(e)), side = Math.sign(this.lat); let over = Math.abs(this.lat) - lim;
     if (over > 0) {
+      if (taper && over > 0.3) { // met the nose of the divider head on: it stops the car, then lets it slide off to one side
+        const v = Math.hypot(this.vx, this.vy); if (v > 1) this.impact = Math.max(this.impact, v * 0.6); const k = Math.exp(-dt * 14); this.vx *= k; this.vy *= k; this.r *= k; over = Math.min(over, 3 * dt);
+      }
       this.x += Math.sin(p.psi) * side * over; this.z -= Math.cos(p.psi) * side * over; this.lat -= side * over;
       // Split velocity into along-barrier and into-barrier parts.
       let va = this.vx * Math.cos(e) - this.vy * Math.sin(e), vn = this.vx * Math.sin(e) + this.vy * Math.cos(e);
@@ -136,7 +159,7 @@ export class Car {
       if (hit > 0) {
         this.impact = Math.max(this.impact, hit);
         va -= Math.sign(va) * Math.min(Math.abs(va), hit * 0.45); vn = -0.15 * vn;
-        this.r += -this.r * 0.4 - clamp(e, -0.5, 0.5) * Math.min(1, hit) * 0.5;
+        this.r += -this.r * 0.4 - clamp(tilt, -0.5, 0.5) * Math.min(1, hit) * 0.5;
       }
       va -= Math.sign(va) * Math.min(Math.abs(va), 2.5 * dt);
       this.vx = va * Math.cos(e) + vn * Math.sin(e); this.vy = -va * Math.sin(e) + vn * Math.cos(e);
@@ -144,7 +167,7 @@ export class Car {
     this.islands(dt, p.psi, e);
     if (this.gate !== null) { const over = this.s + this.spec.l / 2 - this.gate; if (over > 0 && over < 3) { if (this.vx > 0) { this.impact = Math.max(this.impact, this.vx); this.vx = this.vy = this.r = 0; } this.x -= Math.cos(p.psi) * over; this.z -= Math.sin(p.psi) * over; this.s -= over; } }
     // The two ends of the drive are closed off.
-    if ((this.s <= 0.5 && this.vx * Math.cos(e) < 0) || (this.s >= this.path.length - 0.5 && this.vx * Math.cos(e) > 0)) { this.vx = this.vy = 0; }
+    if (!this.net && ((this.s <= 0.5 && this.vx * Math.cos(e) < 0) || (this.s >= this.path.length - 0.5 && this.vx * Math.cos(e) > 0))) { this.vx = this.vy = 0; }
   }
 
   /** Lane islands at the toll: glance off the sides, stop against the noses. */
@@ -152,24 +175,26 @@ export class Car {
     const pl = this.path.plaza, half = this.spec.l / 2; if (!pl || this.s + half < pl.from || this.s - half > pl.to) return;
     const c = this.path.laneCentre(this.lat), off = this.lat - c, side = Math.sign(off), over = Math.abs(off) - (pl.clear - this.spec.w) / 2;
     if (over <= 0) return;
-    const nose = this.s + half - pl.from;
+    const up = Math.cos(e) >= 0, nose = up ? this.s + half - pl.from : pl.to - (this.s - half), k = up ? 1 : -1; e = fold(e);
     let push = over;
     if (nose < 1.2 && over > 0.25) { // front corner met the island head: stop, and ease towards the open lane
-      if (this.vx > 0) this.impact = Math.max(this.impact, this.vx); this.x -= Math.cos(psi) * nose; this.z -= Math.sin(psi) * nose; this.s -= nose; this.vx = Math.min(0, this.vx); this.r = 0; push = Math.min(over, 1.4 * dt);
-    } else { const vn = this.vx * Math.sin(e) + this.vy * Math.cos(e); if (vn * side > 0) { this.impact = Math.max(this.impact, vn * side); this.vy -= vn * Math.cos(e); this.psi -= clamp(e, -0.4, 0.4) * Math.min(1, dt * 10); this.r *= 0.5; } }
+      if (this.vx > 0) this.impact = Math.max(this.impact, this.vx); this.x -= Math.cos(psi) * nose * k; this.z -= Math.sin(psi) * nose * k; this.s -= nose * k; this.vx = Math.min(0, this.vx); this.r = 0; push = Math.min(over, 1.4 * dt);
+    } else { const vn = k * (this.vx * Math.sin(e) + this.vy * Math.cos(e)); if (vn * side > 0) { this.impact = Math.max(this.impact, vn * side); this.vy -= k * vn * Math.cos(e); this.psi -= clamp(e, -0.4, 0.4) * Math.min(1, dt * 10); this.r *= 0.5; } }
     this.x += Math.sin(psi) * side * push; this.z -= Math.cos(psi) * side * push; this.lat -= side * push;
   }
 }
 
 /** Simple driver used for the attract mode and for automated full-route tests. */
-export function autopilot(car: Car, comfort = 4.2, vmax = 22, ahead?: { gap: number; v: number }): Controls {
+export function autopilot(car: Car, comfort = 4.2, vmax = 22, ahead?: { gap: number; v: number }, dir: 1 | -1 = 1): Controls {
   const p = car.path, v = Math.max(0, car.vx);
+  /** The road at a distance in front, following it onto the next road where they join. */
+  const front = (d: number) => { const s = car.s + dir * d, r = car.net?.resolve(p, s), q = r ? r.path.at(r.s) : p.at(s), k = r?.rev ? -dir : dir; return { q, k }; };
   let target = vmax;
-  for (let d = 0; d < 130; d += 4) { const k = Math.abs(p.at(car.s + d).curv); target = Math.min(target, Math.sqrt(comfort / Math.max(k, 1e-3) + 2 * 1.9 * Math.max(0, d - 6))); }
-  if (car.gate !== null && car.gate > car.s) target = Math.min(target, Math.sqrt(2 * 1.9 * Math.max(0, car.gate - car.s - car.spec.l / 2 - 3)));
+  for (let d = 0; d < 130; d += 4) { const k = Math.abs(front(d).q.curv); target = Math.min(target, Math.sqrt(comfort / Math.max(k, 1e-3) + 2 * 1.9 * Math.max(0, d - 6))); }
+  if (car.gate !== null && dir > 0 && car.gate > car.s) target = Math.min(target, Math.sqrt(2 * 1.9 * Math.max(0, car.gate - car.s - car.spec.l / 2 - 3)));
   // Keep a safe gap to the vehicle in front, and stay in lane when there is other traffic.
   if (ahead && ahead.gap < 120) target = Math.min(target, ahead.gap < 3 ? 0 : Math.sqrt(ahead.v ** 2 + 2 * 1.9 * Math.max(0, ahead.gap - 3.5 - v * 0.9)));
-  const look = 5 + v * 0.55, q = p.at(car.s + look), near = p.plaza ? clamp((75 - Math.abs(car.s + look - p.plaza.s)) / 45, 0, 1) : 0, lane = ahead ? -2.15 - 0.1 * near : -1.2 - 1.05 * near;
+  const look = 5 + v * 0.55, { q, k } = front(look), near = p.plaza ? clamp((75 - Math.abs(car.s + dir * look - p.plaza.s)) / 45, 0, 1) : 0, lane = k * (ahead ? -2.15 - 0.1 * near : -1.2 - 1.05 * near);
   const dx = q.x - Math.sin(q.psi) * lane - car.x, dz = q.z + Math.cos(q.psi) * lane - car.z;
   const al = angDiff(Math.atan2(dz, dx), car.psi), want = Math.atan((2 * car.spec.wb * Math.sin(al)) / Math.hypot(dx, dz));
   const lock = maxLock(car.spec, v), e = target - v;

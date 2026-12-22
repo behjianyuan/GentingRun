@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { BARRIER, ROAD_HALF } from './car';
 import { FirstWorld, redGlobe } from './firstWorld';
 import { floraGeometries } from './flora';
+import { Breaks } from './breaks';
 import { Divider } from './divider';
+import { Network } from './network';
 import { Entrance, GAP } from './entrance';
 import { Daytime, Mood, MOODS } from './daytime';
 import { StreetLamps } from './lamps';
@@ -37,22 +39,25 @@ export class World {
   private matTree = new THREE.MeshLambertMaterial({ vertexColors: true, map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
   private matFern = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   private mood: Mood = MOODS.day; readonly lamps: StreetLamps; private facades: THREE.MeshLambertMaterial[] = []; private signs: THREE.MeshLambertMaterial[] = [];
-  private divider: Divider; private castles: Castles;
+  private divider: Divider; readonly breaks: Breaks; private castles: Castles;
+  private get up() { return this.net.up; } private get down() { return this.net.down; }
   private roadBits: THREE.Object3D[] = [];
   private blocks: { x0: number; x1: number; z0: number; z1: number }[] = [];
 
   readonly keepNormals = this.matTree.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); };
 
-  constructor(readonly up: Path, private down: Path, readonly ground: Ground, data: RouteData, private low: boolean) {
+  constructor(private net: Network, readonly ground: Ground, data: RouteData, private low: boolean) {
+    const { up, down } = net;
     const s = this.scene; s.fog = this.fog; s.add(this.hemi, this.sun, this.sun.target);
     this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(low ? 1024 : 2048);
     const c = this.sun.shadow.camera; c.left = c.bottom = -70; c.right = c.top = 70; c.near = 10; c.far = 400; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.12;
     this.sky = this.makeSky(); s.add(this.sky);
     this.castles = new Castles(up, data.gohtong * data.step, (t) => this.signMat(t)); s.add(this.castles.root); this.blocks.push(...this.castles.clear);
     this.makeFar(data); this.makeBuildings(data);
-    this.divider = new Divider(up, down, data.gohtong * data.step - 20, [[-1, GAP[0]], GAP], OPENINGS); s.add(this.divider.root);
+    this.divider = new Divider(up, down, data.gohtong * data.step - 20, [[-1, GAP[0]], GAP, ...net.openings.map((o) => o.up)], OPENINGS); s.add(this.divider.root);
     const gate = new Entrance(up, ground, this.matTree, (t) => this.signMat(t)); s.add(gate.root); const hall = new Pavilion(down, ground, (t) => this.signMat(t)); s.add(hall.root); const town = new Town(data, down, ground, this.matTree, (c) => this.facade(facadeTexture(), windowGlowTexture(), c)); s.add(town.root); this.signs.push(...town.glowing); const bends = new Bends(down, ground, this.matTree, this.flora.near, (t) => this.signMat(t)); s.add(bends.root); const approach = new Approach(up, ground, (t) => this.signMat(t)); s.add(approach.root); this.blocks.push(...bends.clear, ...approach.clear, ...gate.clear, ...hall.clear, ...town.clear);
-    this.makeRoad(up, false); this.makeRoad(down, true); this.makeSigns(data);
+    this.breaks = new Breaks(net, (t) => this.signMat(t)); s.add(this.breaks.root);
+    this.makeRoad(up, false); this.makeRoad(down, true); this.makeRoad(net.foot, false, true); this.makeSigns(data);
     this.lamps = new StreetLamps(s, up, down, low);
   }
 
@@ -102,11 +107,12 @@ export class World {
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; this.scene.add(mesh);
   }
 
-  private makeRoad(p: Path, other: boolean) {
+  private makeRoad(p: Path, other: boolean, plain = false) {
+    const breaks = plain ? [] : this.net.openings.map((o) => (other ? o.down : o.up)), broken = (s: number) => breaks.some(([a, b]) => s >= a && s <= b);
     const tex = roadTexture(), road = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72 }), edge = new THREE.MeshLambertMaterial({ color: '#8d8c84', vertexColors: true, map: noiseTexture(150) });
     const slab = new THREE.MeshStandardMaterial({ color: '#8f8e87', map: noiseTexture(165), roughness: 0.8 });
     const steel = new THREE.MeshStandardMaterial({ color: '#b9bfc2', metalness: 0.35, roughness: 0.55, side: THREE.DoubleSide });
-    const hidden = (i: number) => { if (!other) return false; const x = p.x(i), z = p.z(i); for (let j = 0; j < this.up.n; j++) if (Math.abs(this.up.x(j) - x) < 9.4 && Math.hypot(this.up.x(j) - x, this.up.z(j) - z) < 9.4) return true; return false; };
+    const hidden = (i: number) => { if (!other || i * p.step > 18900) return false; /* the hilltop loop is meant to meet the other road */ const x = p.x(i), z = p.z(i); for (let j = 0; j < this.up.n; j++) if (Math.abs(this.up.x(j) - x) < 9.4 && Math.hypot(this.up.x(j) - x, this.up.z(j) - z) < 9.4) return true; return false; };
     const hide = Array.from({ length: p.n }, (_, i) => hidden(i));
     for (let a = 0; a < p.n - 1; a += 64) {
       const b = Math.min(p.n - 1, a + 64), R = new Strip(), K = new Strip(), E = new Strip(), W = new Strip();
@@ -123,7 +129,8 @@ export class World {
         const e2 = E.p.length / 3; E.quadRow([[...P(H, -0.01), 0, v * 2, 0.8], [...P(Q, 0.02), 0.4, v * 2, 0.9], [...P(Q, -0.9), 0.8, v * 2, 0.55]], false);
         if (run) { const o = e2 - 6; for (let k = 0; k < 2; k++) E.i.push(o + k, o + k + 1, e2 + k, o + k + 1, e2 + k + 1, e2 + k); }
         for (const l of [-H - 0.85, H + 0.85]) {
-          const at = i * p.step; if (other ? at <= this.divider.downEnd : (l > 0 && (this.divider.has(at) || at <= GAP[1])) || (l < 0 && at < 94)) { if (l > 0) joinR = -1; else joinL = -1; continue; }
+          const at = i * p.step; if ((l > 0) !== other && broken(at)) { if (l > 0) joinR = -1; else joinL = -1; continue; }
+          if (plain ? false : other ? at <= this.divider.downEnd : (l > 0 && (this.divider.has(at) || at <= GAP[1])) || (l < 0 && at < 94)) { if (l > 0) joinR = -1; else joinL = -1; continue; }
           const o = W.p.length / 3, k = Math.sign(l) * 0.05;
           W.quadRow([[...P(l, 0.42), 0, 0, 1], [...P(l - k, 0.52), 0, 0, 1], [...P(l, 0.6), 0, 0, 1], [...P(l - k, 0.68), 0, 0, 1], [...P(l, 0.78), 0, 0, 1]], false);
           const q = l < 0 ? joinL : joinR; if (l < 0) joinL = o; else joinR = o;
@@ -146,7 +153,7 @@ export class World {
 
   private makeSigns(data: RouteData) {
     const p = this.up, spots: [number, number, number][] = [];
-    for (let i = 6; i < p.n - 6; i++) { const k = p.curv[i]; if (Math.abs(k) > 1 / 60 && i % 3 === 0 && p.halfAt(i * p.step) < ROAD_HALF + 0.1) spots.push([i, -Math.sign(k), Math.sign(k)]); }
+    for (let i = 6; i < p.n - 6; i++) { const k = p.curv[i]; if (Math.abs(k) > 1 / 60 && i % 3 === 0 && p.halfAt(i * p.step) < ROAD_HALF + 0.1) if (k > 0 || !this.net.openings.some((o) => i * p.step >= o.up[0] && i * p.step <= o.up[1])) spots.push([i, -Math.sign(k), Math.sign(k)]); }
     const g = new THREE.PlaneGeometry(0.75, 0.75), t = chevronTexture(), mk = (flip: boolean) => { const q = t.clone(); if (flip) { q.wrapS = THREE.RepeatWrapping; q.repeat.x = -1; q.offset.x = 1; q.needsUpdate = true; } const m = new THREE.MeshLambertMaterial({ map: q, emissiveMap: q, emissive: '#fff', emissiveIntensity: 0 }); this.signs.push(m); return m; };
     for (const dir of [-1, 1]) {
       const list = spots.filter((q) => q[2] === dir), m = new THREE.InstancedMesh(g, mk(dir < 0), list.length), o = new THREE.Object3D();
@@ -239,14 +246,14 @@ export class World {
   private drop(c: Chunk) { this.scene.remove(c.group); c.group.children.forEach((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); else (o as THREE.Mesh).geometry.dispose(); }); }
 
   /** Mist thickens with altitude and drifts in patches, as it does on the real mountain. */
-  atmosphere(cam: THREE.Vector3, focus: THREE.Vector3, s: number, t: number, dt: number, clear = false) {
+  atmosphere(cam: THREE.Vector3, focus: THREE.Vector3, s: number, lampS: number, onUp: boolean, t: number, dt: number, clear = false) {
     const a = clamp((focus.y - 850) / 850, 0, 1), patch = 0.5 + 0.5 * Math.sin(s * 0.0031 + t * 0.02) * Math.sin(s * 0.0013 + 2);
     // The hilltop, 6 km away, shows from the bend by the pavilion.
     const open = 1 - clamp((Math.hypot(focus.x - LOOKOUT.x, focus.z - LOOKOUT.z) - 160) / 160, 0, 1);
     const want = open > 0 && !clear ? 0.00055 - open * 0.00042 : clear ? 0.0007 : 0.00055 + a * a * 0.0022 + a * patch * 0.0026; this.fog.density += (want - this.fog.density) * Math.min(1, dt * 0.6);
     const k = clamp(this.fog.density / 0.005, 0, 1); const m = this.mood, L = m.fogLow, H = m.fogHigh; this.fog.color.setRGB(L[0] + (H[0] - L[0]) * k, L[1] + (H[1] - L[1]) * k, L[2] + (H[2] - L[2]) * k, THREE.LinearSRGBColorSpace);
     this.sky.material.uniforms.haze.value = clamp(k * 1.1 - 0.08, 0, 0.94); this.sky.position.copy(cam);
-    this.sun.intensity = m.sunPower * (1 - k * 0.6); this.hemi.intensity = m.ambient * (1 + k * 0.26); this.lamps.update(s);
+    this.sun.intensity = m.sunPower * (1 - k * 0.6); this.hemi.intensity = m.ambient * (1 + k * 0.26); this.lamps.update(lampS, onUp);
     const q = 2; this.sun.target.position.set(Math.round(focus.x / q) * q, focus.y, Math.round(focus.z / q) * q); this.sun.position.copy(this.sun.target.position).add(C3.fromArray(m.sun));
   }
 }

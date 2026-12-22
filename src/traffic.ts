@@ -1,4 +1,5 @@
 import { Car } from './car';
+import { Network } from './network';
 import { clamp, Path } from './path';
 import { rng } from './textures';
 
@@ -47,6 +48,11 @@ export class Stream {
   }
   /** Converts between the stored distance and distance in the direction of travel. */
   flip(s: number) { return this.dir > 0 ? s : this.path.length - s; }
+  /** Where vehicles go when they reach the end of this road. */
+  next: Stream | null = null;
+  /** Slows traffic near the end of this road for whatever bend begins the next one. */
+  join(next: Stream) { this.next = next; const n = this.path.n, c = this.cap, d = this.dir; let i = d > 0 ? n - 1 : 0; c[i] = Math.min(c[i], next.limit(0)); for (i -= d; i >= 0 && i < n; i -= d) c[i] = Math.min(c[i], Math.sqrt(c[i + d] ** 2 + 2 * 1.3 * this.path.step)); }
+  private hand(e: Vehicle) { const k = KINDS[e.kind], s = e.s - this.path.length, n = this.next!; if (!n.free(s, e.lat, k.l, k.w, 2, 1)) { e.s = this.path.length; e.v = 0; return false; } e.s = s; e.paid = n.gate === null; e.wait = 0; n.list.push(e); return true; }
   private limit(s: number) { return this.cap[clamp(Math.round(this.flip(s) / this.path.step), 0, this.path.n - 1)]; }
   private half(s: number) { return this.path.halfAt(this.flip(s)); }
 
@@ -142,7 +148,7 @@ export class Stream {
     }
     this.arms.forEach((o, i) => { this.arms[i] = clamp(o + (this.want[i] ? dt / 0.8 : -dt / 1.2), 0, 1); });
     // Vehicles leaving the stretch around the player are replaced at its far end.
-    for (let i = this.list.length - 1; i >= 0; i--) { const e = this.list[i]; if (e.s < at - BEHIND - 40 || e.s > at + AHEAD + 40 || e.s > this.path.length - 14) this.list.splice(i, 1); }
+    for (let i = this.list.length - 1; i >= 0; i--) { const e = this.list[i]; if (e.s < at - BEHIND - 40 || e.s > at + AHEAD + 40 || (!this.next && e.s > this.path.length - 14) || (this.next && e.s > this.path.length && this.hand(e))) this.list.splice(i, 1); }
     if (this.list.length < (AHEAD + BEHIND) / spacing) { const front = this.r() < 0.72, s = front ? at + AHEAD - this.r() * 60 : at - BEHIND + this.r() * 20; this.add(s, spacing < 40 ? 0.45 : 0.25); }
   }
 
@@ -165,27 +171,42 @@ export function overlap(car: Car, e: Vehicle) {
   return { depth, nx, nz };
 }
 
-/** Traffic on both carriageways, plus contact with the player's car. */
+/** Traffic on every road, plus contact with the player's car. */
 export class Traffic {
-  readonly up: Stream; readonly down: Stream; spacing = LEVELS.normal; private downAt = 0;
-  constructor(up: Path, private lower: Path, gate: number) { this.up = new Stream(up, 1, 41, gate); this.down = new Stream(lower, -1, 97); }
-  set(level: Level, car: Car) { this.spacing = LEVELS[level]; this.reset(car); }
-  /** Rebuilds the traffic around the car after it has been moved a long way. */
-  reset(car: Car) {
-    let best = Infinity; for (let i = 0; i < this.lower.n; i += 3) { const d = (this.lower.x(i) - car.x) ** 2 + (this.lower.z(i) - car.z) ** 2 + (this.lower.y(i) - car.y) ** 2 * 4; if (d < best) { best = d; this.downAt = i * this.lower.step; } }
-    this.up.player = null; this.up.fill(car.s, this.spacing); this.down.fill(this.down.flip(this.downAt), this.spacing);
+  readonly up: Stream; readonly down: Stream; readonly streams: Stream[]; spacing = LEVELS.normal; private near: number[] = []; private tick = 0;
+  constructor(up: Path, down: Path, gate: number, net?: Network) {
+    this.up = new Stream(up, 1, 41, gate); this.down = new Stream(down, -1, 97); this.streams = [this.up, this.down];
+    if (net) { const foot = new Stream(net.foot, 1, 7); this.streams.push(foot); this.up.join(this.down); this.down.join(foot); foot.join(this.up); }
   }
+  set(level: Level, car: Car) { this.spacing = LEVELS[level]; this.reset(car); }
+  /** Distance along a road of its nearest point to the car. */
+  private find(p: Path, car: Car) { if (p === car.path) return car.s; let best = Infinity, at = 0; for (let i = 0; i < p.n; i += 3) { const d = (p.x(i) - car.x) ** 2 + (p.z(i) - car.z) ** 2 + (p.y(i) - car.y) ** 2 * 4; if (d < best) { best = d; at = i * p.step; } } return at; }
+  private fill(i: number) { const s = this.streams[i]; s.player = null; s.fill(s.flip(this.near[i]), i < 2 ? this.spacing : Infinity); }
+  /** Rebuilds the traffic around the car after it has been moved a long way. */
+  reset(car: Car) { this.near = this.streams.map((s) => this.find(s.path, car)); this.streams.forEach((_, i) => this.fill(i)); }
+  /** Takes vehicles off the spot where the car is being put down. */
+  clearNear(car: Car, d: number) { for (const s of this.streams) if (s.path === car.path) s.clearNear(s.flip(car.s), d); }
   /** Gap to, and speed of, whatever is ahead of the player. For the self-driving car. */
   ahead(car: Car) {
-    let gap = Infinity, v = 0; for (const e of this.up.list) { const k = KINDS[e.kind], g = e.s - car.s - (k.l + car.spec.l) / 2; if (e.s > car.s && g < gap && Math.min(Math.abs(e.lat - car.lat), g < 12 ? Math.abs(e.to - car.lat) : 99) < (k.w + car.spec.w) / 2 + 0.35) { gap = g; v = e.v; } } return { gap, v };
+    let gap = Infinity, v = 0; const st = this.streams.find((s) => s.path === car.path); if (!st || st.dir !== car.dir) return { gap, v };
+    const s = st.flip(car.s), lat = car.lat * st.dir;
+    const see = (e: Vehicle, at: number) => { const k = KINDS[e.kind], g = at - s - (k.l + car.spec.l) / 2; if (at > s && g < gap && Math.min(Math.abs(e.lat - lat), g < 12 ? Math.abs(e.to - lat) : 99) < (k.w + car.spec.w) / 2 + 0.35) { gap = g; v = e.v; } };
+    for (const e of st.list) see(e, e.s); if (st.next && s > st.path.length - 130) for (const e of st.next.list) see(e, e.s + st.path.length); return { gap, v };
   }
   update(dt: number, car: Car) {
-    if (!Number.isFinite(this.spacing)) { this.up.list.length = this.down.list.length = 0; return; }
-    const e = car.psi - this.up.path.at(car.s).psi; this.up.player = { s: car.s, lat: car.lat, v: car.vx * Math.cos(e), l: car.spec.l, w: car.spec.w * Math.abs(Math.cos(e)) + car.spec.l * Math.abs(Math.sin(e)) };
-    this.up.update(dt, car.s, this.spacing); this.downAt = this.lower.track(car.x, car.z, this.downAt).s; this.down.update(dt, this.down.flip(this.downAt), this.spacing); this.bump(car);
+    if (!Number.isFinite(this.spacing)) { for (const s of this.streams) s.list.length = 0; return; }
+    const seek = ++this.tick % 40 === 0;
+    this.streams.forEach((st, i) => {
+      const p = st.path; let lat = car.lat;
+      if (p === car.path) this.near[i] = car.s; else { const t = p.track(car.x, car.z, this.near[i]); this.near[i] = t.s; lat = t.lat; if (seek && Math.abs(lat) > 40) { const s = this.find(p, car); if (Math.abs(s - t.s) > 150) { this.near[i] = s; this.fill(i); } } }
+      const s = this.near[i], q = p.at(s), e = car.psi - q.psi, here = p === car.path || (Math.abs(lat) < 7 && Math.hypot(q.x - car.x, q.z - car.z) < 7.5 && Math.abs(q.y - car.y) < 3);
+      st.player = here ? { s: st.flip(s), lat: lat * st.dir, v: car.vx * Math.cos(e) * st.dir, l: car.spec.l * Math.abs(Math.cos(e)) + car.spec.w * Math.abs(Math.sin(e)), w: car.spec.w * Math.abs(Math.cos(e)) + car.spec.l * Math.abs(Math.sin(e)) } : null;
+      st.update(dt, st.flip(s), i < 2 ? this.spacing : Infinity);
+    });
+    this.bump(car);
   }
   private bump(car: Car) {
-    for (const e of this.up.list) {
+    for (const st of this.streams) for (const e of st.list) {
       const o = overlap(car, e); if (!o) continue; const { nx, nz, depth } = o, k = KINDS[e.kind], c = Math.cos(car.psi), s = Math.sin(car.psi), ec = Math.cos(e.psi), es = Math.sin(e.psi);
       car.x += nx * depth; car.z += nz * depth;
       const vx = car.vx * c - car.vy * s, vz = car.vx * s + car.vy * c, close = -((vx - e.v * ec) * nx + (vz - e.v * es) * nz); if (close <= 0) continue;

@@ -63,7 +63,7 @@ export class TrafficView {
   update(cam: THREE.Vector3, time: number, dt: number) {
     const n = KINDS.map(() => 0), pos = this.glow.geometry.attributes.position as THREE.BufferAttribute, col = this.glow.geometry.attributes.color as THREE.BufferAttribute; let wheels = 0, g = 0, beams = 0; this.o.rotation.order = 'YZX';
     const blink = Math.sin(time * 9) > 0;
-    for (const st of [this.traffic.up, this.traffic.down]) for (const e of st.list) {
+    for (const st of this.traffic.streams) for (const e of st.list) {
       const k = KINDS[e.kind], i = n[e.kind], q = this.kinds[e.kind]; if (i >= MAX || wheels + 4 > MAX * 4 || g + 4 > MAX * 4) continue; n[e.kind]++;
       const o = this.o; o.position.set(e.x, e.y + 0.01, e.z); o.rotation.set(k.id === 'bike' ? clampLean(e, st.path.curv, st.path.step, st.flip(e.s), st.dir) : 0, -e.psi, e.pitch); o.updateMatrix(); this.m.copy(o.matrix); q.paint.setMatrixAt(i, this.m); q.trim.setMatrixAt(i, this.m); q.head.setMatrixAt(i, this.m); q.tail.setMatrixAt(i, this.m);
       const tints = TINTS[k.id] ?? PAINTS; q.paint.setColorAt(i, C.set(tints[Math.floor(e.tint * tints.length)]));

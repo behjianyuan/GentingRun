@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, Path } from './path';
 
 export const SPACING = 32, HEIGHT = 9;
+/** Keeps lamps of the downhill road apart from uphill ones when both are listed by distance. */
+const DOWN = 1e5;
 /** Beam shape. A street lantern throws extra light sideways, hence the gentle distance falloff. */
 export const BEAM = { angle: (74 * Math.PI) / 180, penumbra: 0.1, decay: 0.3, range: 60 };
 /** Relative light on level ground at a horizontal distance from a lamp. Same formula as the renderer. */
@@ -25,11 +27,11 @@ export function layLamps(p: Path, phase: number, left = -1): Lamp[] {
 
 /** Street lighting: a moving window of real spotlights, with cheap light pools and glows for the distance. */
 export class StreetLamps {
-  private lights: THREE.SpotLight[] = []; private lamps: Lamp[]; private pools: THREE.Mesh; private glow: THREE.Points; private headMat = new THREE.MeshBasicMaterial({ color: '#ffe2b0', toneMapped: false }); private poolMat: THREE.MeshBasicMaterial;
+  private lights: THREE.SpotLight[] = []; private lamps: Lamp[]; private sets: Lamp[][]; private pools: THREE.Mesh; private glow: THREE.Points; private headMat = new THREE.MeshBasicMaterial({ color: '#ffe2b0', toneMapped: false }); private poolMat: THREE.MeshBasicMaterial;
   private power = 0; private near = -1;
   readonly shadowed: number;
   constructor(scene: THREE.Scene, up: Path, down: Path, low: boolean) {
-    const phase = up.plaza!.s - 2; this.lamps = layLamps(up, phase); const other = layLamps(down, 11, 1), all = [...this.lamps, ...other];
+    const phase = up.plaza!.s - 2; this.lamps = layLamps(up, phase); const other = layLamps(down, 11, 1); this.sets = [this.lamps, other]; const all = [...this.lamps, ...other];
     // Lamps behind, beside and ahead of the car cast shadows; the next few only light the road.
     this.shadowed = low ? 3 : 4; const plain = low ? 1 : 3;
     for (let i = 0; i < this.shadowed + plain; i++) {
@@ -68,10 +70,10 @@ export class StreetLamps {
     const v: number[] = [], u: number[] = [], id: number[] = [], ix: number[] = [], n = this.lamps.length, R = 31;
     all.forEach((l, k) => {
       const p = k < n ? up : down, base = v.length / 3; if (l.canopy) return; let rows = 0;
-      for (let d = -28; d <= 28; d += 4) { const s = l.s + d; if (s < 0 || s > p.length) continue; const q = p.at(s), w = p.halfAt(s) + 1; for (const t of [-w, 0, w]) { const x = q.x - Math.sin(q.psi) * t, z = q.z + Math.cos(q.psi) * t; v.push(x, q.y + 0.045, z); u.push(0.5 + (x - l.x) / (2 * R), 0.5 + (z - l.z) / (2 * R)); id.push(k < n ? l.s : -1e6); } if (rows++) { const b = base + (rows - 1) * 3; for (const c of [0, 1]) ix.push(b - 3 + c, b - 2 + c, b + c, b - 2 + c, b + 1 + c, b + c); } }
+      for (let d = -28; d <= 28; d += 4) { const s = l.s + d; if (s < 0 || s > p.length) continue; const q = p.at(s), w = p.halfAt(s) + 1; for (const t of [-w, 0, w]) { const x = q.x - Math.sin(q.psi) * t, z = q.z + Math.cos(q.psi) * t; v.push(x, q.y + 0.045, z); u.push(0.5 + (x - l.x) / (2 * R), 0.5 + (z - l.z) / (2 * R)); id.push(k < n ? l.s : l.s + DOWN); } if (rows++) { const b = base + (rows - 1) * 3; for (const c of [0, 1]) ix.push(b - 3 + c, b - 2 + c, b + c, b - 2 + c, b + 1 + c, b + c); } }
     });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('at', new THREE.Float32BufferAttribute(id, 1)); g.setIndex(ix);
-    const m = this.poolMat, old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { old.call(m, s, r); s.uniforms.win = this.fade; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float at; varying float vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt=at;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAt; uniform vec4 win;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vAt < -1e5 ? 1. : (vAt < win.x ? 1. : smoothstep(win.y, win.z, vAt));'); };
+    const m = this.poolMat, old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { old.call(m, s, r); s.uniforms.win = this.fade; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float at; varying float vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt=at;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAt; uniform vec4 win;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= (vAt < win.x ? 1. : smoothstep(win.y, win.z, vAt));'); };
     const k = new THREE.Mesh(g, m); k.frustumCulled = false; return k;
   }
 
@@ -80,8 +82,9 @@ export class StreetLamps {
     this.power = power; for (const l of this.lights) l.visible = power > 0; this.pools.visible = this.glow.visible = power > 0; this.near = -1;
     this.headMat.color.set(power > 0 ? '#ffe9c4' : '#c9ced0'); this.poolMat.color.set('#ffcf94').multiplyScalar(0.075 * power); (this.glow.material as THREE.PointsMaterial).color.setScalar(power);
   }
-  update(s: number) {
-    if (!this.power) return;
+  /** Real lights follow the car along whichever road it is on. */
+  update(s: number, onUp = true) {
+    if (!this.power) return; const set = this.sets[onUp ? 0 : 1], base = onUp ? 0 : DOWN; if (set !== this.lamps) { this.lamps = set; this.near = -1e9; }
     const n = this.shadowed, total = this.lights.length, f = (s - this.lamps[0].s) / SPACING, i = Math.floor(f), first = i - 1;
     // A lamp keeps its slot while it is in range, so nothing flickers when the window moves on.
     if (i !== this.near) {
@@ -91,6 +94,6 @@ export class StreetLamps {
     const last = first + total - 1;
     for (const l of this.lights) { const k = l.userData.lamp as number, a = this.lamps[k]; if (a) l.intensity = 8.8 * this.power * (a.canopy ? 0.75 : 1) * (k === last ? f - i : 1); }
     // Painted pools take over exactly where the real lights stop.
-    const at = (k: number) => this.lamps[0].s + k * SPACING; this.fade.value.set(at(first) - 1, at(last - 1) + (f - i) * SPACING, at(last) + (f - i) * SPACING + 1, 0);
+    const at = (k: number) => base + this.lamps[0].s + k * SPACING; this.fade.value.set(at(first) - 1, at(last - 1) + (f - i) * SPACING, at(last) + (f - i) * SPACING + 1, 0);
   }
 }
