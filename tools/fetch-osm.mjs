@@ -22,7 +22,7 @@ await Promise.all(Object.entries(Q).map(async ([file, q]) => {
 }));
 
 // Buildings for two small areas come from the main OSM API, which returns nodes and ways separately.
-const AREAS = { 'gohtong.json': '101.762,3.392,101.778,3.408', 'top.json': '101.784,3.412,101.804,3.432' };
+const AREAS = { 'gohtong.json': '101.762,3.392,101.778,3.408', 'permai.json': '101.7685,3.3815,101.7805,3.3905', 'top.json': '101.784,3.412,101.804,3.432' };
 await Promise.all(Object.entries(AREAS).map(async ([file, bbox]) => {
   const out = new URL(file, dir);
   if (await access(out).then(() => true, () => false)) return console.log(file, 'cached');

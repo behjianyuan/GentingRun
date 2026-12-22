@@ -46,6 +46,11 @@ function treeFern(seed: number) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
   return mergeGeometries([g, trunk(h, 0.03).toNonIndexed()])!;
 }
+/** A tall, narrow pine. Same unit height as the other trees. */
+export function conifer(seed: number) {
+  const r = rng(seed), parts = [trunk(0.9, 0.013).toNonIndexed()]; for (let i = 0; i < 16; i++) { const t = i / 15, a = r() * 6.28, d = 0.035 * (1 - t); parts.push(...clump(r, Math.cos(a) * d, 0.24 + t * 0.74, Math.sin(a) * d, 0.15 * (1 - t * 0.85), 7)); }
+  return mergeGeometries(parts)!;
+}
 export const floraGeometries = () => ({
   near: [broadleaf(1, 11, 7, 0.7, 0.25), broadleaf(2, 11, 6, 0.6, 0.22), broadleaf(3, 11, 5, 0.8, 0.17)],
   far: [broadleaf(4, 5, 5, 0.64, 0.23), broadleaf(5, 5, 4, 0.7, 0.18)],

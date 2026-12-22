@@ -26,8 +26,11 @@
     <dl><div><dt>Power</dt><dd id="power"></dd></div><div><dt>Torque</dt><dd id="torque"></dd></div><div><dt>Weight</dt><dd id="weight"></dd></div><div><dt>Gearbox</dt><dd id="box"></dd></div><div><dt>0-100 km/h</dt><dd id="sprint"></dd></div><div><dt>Top speed</dt><dd id="top"></dd></div></dl>
     <p class="paint"><i id="swatch"></i><span id="paint"></span><span id="count"></span></p>
   </section>
+  <fieldset id="when"><legend>Time of day</legend>
+    <label><input type="radio" name="daytime" value="morning" /><span>Morning</span></label><label><input type="radio" name="daytime" value="day" checked /><span>Day</span></label><label><input type="radio" name="daytime" value="evening" /><span>Evening</span></label><label><input type="radio" name="daytime" value="night" /><span>Night</span></label>
+  </fieldset>
   <div class="starts"><button id="full" disabled><b>Genting Sempah</b><span>Full climb, 18 km</span></button><button id="summit" disabled><b>Gohtong Jaya</b><span>Steep half only, 9 km</span></button></div>
-  <p class="keys">Arrow keys or WASD to drive. R puts you back on the road, M mutes, Esc returns here.</p>
+  <p class="keys">Arrow keys or WASD to drive. R puts you back on the road, T changes the time of day, M mutes, Esc returns here.</p>
   <p class="credit">Road and buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Elevation: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a>.</p>
 </main>
 <section id="end"><h2>You made it to the top</h2><p id="result"></p><div class="starts"><button id="again"><b>Drive again</b><span>Same start</span></button><button id="back"><b>Change start</b><span>Back to the title</span></button></div></section>

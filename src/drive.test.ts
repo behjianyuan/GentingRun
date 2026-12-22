@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { autopilot, BARRIER, Car } from './car';
 import { CARS } from './cars';
 import { Path, plazaAt } from './path';
+import { rumbleStrips, strikes } from './rumble';
 import { TollGate } from './toll';
+import { lampLight, layLamps, SPACING } from './lamps';
 
 const data = JSON.parse(readFileSync('public/data/route.json', 'utf8')), up = new Path(data.up, data.step); up.plaza = plazaAt(data.toll * data.step);
 const run = (car: Car, secs: number, f: () => { throttle: number; brake: number; steer: number }) => { for (let t = 0; t < secs; t += 1 / 60) car.update(1 / 60, f()); };
@@ -60,4 +62,18 @@ describe('handling', () => {
     const c = new Car(up); c.place(i * 4 - 30); c.vx = 22; let hit = 0; for (let t = 0; t < 4; t += 1 / 60) { c.update(1 / 60, { throttle: 1, brake: 0, steer: Math.sign(up.curv[i]) }); hit = Math.max(hit, c.impact); expect(Math.abs(c.lat)).toBeLessThan(BARRIER); }
     expect(hit).toBeGreaterThan(0.5);
   });
+});
+describe('street lamps', () => {
+  it('are evenly spaced along the whole road', () => { const l = layLamps(up, up.plaza!.s - 2); expect(l.length).toBeGreaterThan(560); for (let i = 1; i < l.length; i++) expect(l[i].s - l[i - 1].s).toBeCloseTo(SPACING); });
+  it('hand the shadow over: strongest underneath, equal half way, gone by the next lamp', () => {
+    expect(lampLight(SPACING / 2)).toBeGreaterThan(0.15 * lampLight(0)); expect(lampLight(SPACING)).toBe(0);
+    for (let d = 1; d < SPACING; d++) { expect(lampLight(d)).toBeLessThan(lampLight(d - 1) + 1e-9); if (d > SPACING / 2) expect(lampLight(SPACING - d)).toBeGreaterThan(lampLight(d)); }
+  });
+});
+describe('rumble strips', () => {
+  const strips = rumbleStrips(data.gohtong * data.step);
+  it('sound once per axle per stripe, whatever the speed or frame rate', () => {
+    for (const v of [3, 12, 30]) for (const dt of [1 / 144, 1 / 60, 1 / 20]) { let n = 0; for (let s = strips[0] - 20; s < strips[15] + 20; s += v * dt) for (const h of strikes(strips, s, s + v * dt, 2.7, dt)) { n++; expect(h.delay).toBeGreaterThanOrEqual(0); expect(h.delay).toBeLessThanOrEqual(dt + 1e-9); } expect(n).toBe(32); }
+  });
+  it('stay silent elsewhere and when the car is put back on the road', () => { expect(strikes(strips, 500, 501, 2.7, 0.02)).toEqual([]); expect(strikes(strips, strips[0] - 40, strips[15], 2.7, 0.02)).toEqual([]); });
 });

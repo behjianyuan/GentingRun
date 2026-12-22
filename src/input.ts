@@ -3,7 +3,7 @@ import { Controls } from './car';
 export class Input {
   private keys = new Set<string>(); private steer = 0; private th = 0; private br = 0; onKey?: (code: string) => void;
   constructor(pads: NodeListOf<HTMLElement>) {
-    addEventListener('keydown', (e) => { if (/^Arrow|Space/.test(e.code) && !(e.target instanceof HTMLButtonElement)) e.preventDefault(); if (!e.repeat) this.onKey?.(e.code); this.keys.add(e.code); });
+    addEventListener('keydown', (e) => { if (/^Arrow|Space/.test(e.code) && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement)) e.preventDefault(); if (!e.repeat) this.onKey?.(e.code); this.keys.add(e.code); });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
     pads.forEach((p) => { const k = 'pad-' + p.dataset.pad; p.addEventListener('pointerdown', (e) => { e.preventDefault(); p.setPointerCapture(e.pointerId); this.keys.add(k); p.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) p.addEventListener(n, () => { this.keys.delete(k); p.classList.remove('on'); }); p.addEventListener('contextmenu', (e) => e.preventDefault()); });
   }

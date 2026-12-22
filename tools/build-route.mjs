@@ -5,7 +5,7 @@ import { tileX, tileY, toXZ, toLatLon } from './geo.mjs';
 const cache = new URL('./cache/', import.meta.url), outDir = new URL('../public/data/', import.meta.url);
 const osm = JSON.parse(await readFile(new URL('osm.json', cache), 'utf8'));
 const bld = { elements: [] };
-for (const f of ['gohtong.json', 'top.json']) {
+for (const f of ['gohtong.json', 'permai.json', 'top.json']) {
   const { elements } = JSON.parse(await readFile(new URL(f, cache), 'utf8'));
   const nd = new Map(), wy = new Map();
   for (const e of elements) if (e.type === 'node') nd.set(e.id, e); else if (e.type === 'way') wy.set(e.id, e.nodes.map((n) => nd.get(n)).filter(Boolean));
@@ -108,15 +108,25 @@ function profile(p) {
 }
 
 const SUMMIT = (process.env.SUMMIT ?? '3.4240,101.7969').split(',').map(Number);
-const up = build(route([3.3512, 101.7836], SUMMIT));
+let up = build(route([3.3512, 101.7836], SUMMIT));
 const down = build(route([3.4191, 101.7973], [3.3508, 101.7829])).reverse(); // stored uphill-wards
+// Toll node 346190916. The real plaza bulges to the left of the mapped line and the downhill road runs right beside it.
+const [tx, tz] = toXZ(3.3628387, 101.7750598); let ti = 0, td = 1e9;
+const findToll = () => { td = 1e9; up.forEach((p, i) => { const d = Math.hypot(p[0] - tx, p[1] - tz); if (d < td) { td = d; ti = i; } }); };
+// Same widening as Path.halfAt with plazaAt in src/path.ts.
+const extra = (i) => { const d = (i - ti) * STEP, t = Math.min(1, Math.max(0, d < 0 ? (112 + d) / 62 : (170 - d) / 120)); return 13.6 * t * t * (3 - 2 * t); };
+{
+  findToll(); const psi = up.map((_, i) => { const a = up[Math.max(0, i - 2)], b = up[Math.min(up.length - 1, i + 2)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); });
+  up = resample(up.map(([x, z], i) => { const k = 6 * extra(i) / 13.6; return [x + Math.sin(psi[i]) * k, z - Math.cos(psi[i]) * k]; }), STEP); findToll();
+}
 // Keep the two carriageways a full road width apart; where they genuinely merge the gap stays small and is hidden later.
 const nearestUp = (q) => { let bd = 1e9, bj = 0; for (let j = 0; j < up.length; j++) { const d = Math.hypot(up[j][0] - q[0], up[j][1] - q[1]); if (d < bd) { bd = d; bj = j; } } return [bd, bj]; };
 {
+  const beside = down.map((q) => { const [d, j] = nearestUp(q), w = Math.min(1, extra(j) / 7); return w > 0 ? [(up[j][0] - q[0]) / d * (d - extra(j) - 11.6) * w, (up[j][1] - q[1]) / d * (d - extra(j) - 11.6) * w] : [0, 0]; });
+  const bx = smooth(beside.map((v) => v[0]), 3), bz = smooth(beside.map((v) => v[1]), 3); down.forEach((q, i) => { q[0] += bx[i]; q[1] += bz[i]; });
   const sep = 10.8, push = down.map((q) => { const [d, j] = nearestUp(q); return d < sep && d > 2.5 ? [(q[0] - up[j][0]) / d * (sep - d), (q[1] - up[j][1]) / d * (sep - d)] : [0, 0]; });
   const px = smooth(push.map((v) => v[0]), 1.5), pz = smooth(push.map((v) => v[1]), 1.5); down.forEach((q, i) => { q[0] += px[i]; q[1] += pz[i]; });
 }
-const [tx, tz] = toXZ(3.3628387, 101.7750598); let ti = 0, td = 1e9; up.forEach((p, i) => { const d = Math.hypot(p[0] - tx, p[1] - tz); if (d < td) { td = d; ti = i; } });
 const upY = profile(up), downY = profile(down);
 // The plaza stands on level concrete.
 for (let i = -20, y0 = upY[ti]; i <= 20; i++) { const t = Math.min(1, Math.max(0, (20 - Math.abs(i)) / 12)), k = t * t * (3 - 2 * t); upY[ti + i] += (y0 - upY[ti + i]) * k; }
@@ -125,7 +135,7 @@ let minGap = 1e9; const gaps = [];
 const blended = downY.map((y, i) => {
   let bd = 1e9, bj = 0; for (let j = 0; j < up.length; j++) { const d = Math.hypot(up[j][0] - down[i][0], up[j][1] - down[i][1]); if (d < bd) { bd = d; bj = j; } }
   gaps.push(bd); minGap = Math.min(minGap, bd);
-  const t = Math.min(1, Math.max(0, (bd - 13) / 16)); return upY[bj] * (1 - t) + y * t;
+  const t = Math.min(1, Math.max(0, (bd - extra(bj) - 13) / 16)); return upY[bj] * (1 - t) + y * t;
 });
 const downYs = smooth(blended, 3);
 
@@ -135,6 +145,15 @@ const x0 = Math.min(...all.map((p) => p[0])) - M, x1 = Math.max(...all.map((p) =
 const nx = Math.ceil((x1 - x0) / CELL) + 1, nz = Math.ceil((z1 - z0) / CELL) + 1;
 const grid = new Uint16Array(nx * nz);
 for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) grid[j * nx + i] = Math.max(0, Math.round(dem(x0 + i * CELL, z0 + j * CELL) * 20));
+// Genting Permai: the elevation tiles predate the levelled terrace east of the road, so bring it up to road height.
+{
+  const [cx, cz] = toXZ(3.38596, 101.773944), ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }; let mi = 0, md = 1e9; up.forEach((p, i) => { const d = Math.hypot(p[0] - cx, p[1] - cz); if (d < md) { md = d; mi = i; } });
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = x0 + i * CELL, z = z0 + j * CELL; if (Math.hypot(x - cx, z - cz) > 480) continue; let bd = 1e9, b = 0; for (let k = mi - 90; k < mi + 110; k++) { const d = Math.hypot(up[k][0] - x, up[k][1] - z); if (d < bd) { bd = d; b = k; } }
+    const a = up[b - 1], c = up[b + 1], side = (c[0] - a[0]) * (z - up[b][1]) - (c[1] - a[1]) * (x - up[b][0]); if (side <= 0 || bd > 420) continue;
+    const w = ss((420 - bd) / 100) * ss((b - mi + 80) / 35) * ss((mi + 100 - b) / 35); const o = j * nx + i; grid[o] = Math.round(grid[o] + ((upY[b] - 0.6) * 20 - grid[o]) * w);
+  }
+}
 
 // ---------- buildings ----------
 const buildings = [];

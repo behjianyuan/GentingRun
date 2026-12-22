@@ -50,3 +50,5 @@ export const leafTexture = () => make(256, 256, (g, r) => {
   }
   g.fillStyle = '#fff'; g.fillRect(0, 240, 16, 16);
 }, false);
+/** Which hotel rooms have their lights on: 16 x 16 windows, so the pattern does not obviously repeat. */
+export const windowGlowTexture = () => { const t = make(512, 512, (g, r) => { g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) if (r() < 0.42) { const l = 45 + r() * 45; g.fillStyle = `hsl(${32 + r() * 22} ${45 + r() * 35}% ${l}%)`; g.fillRect(i * 32 + 6.5, j * 32 + 7.5, 19, 16.5); } }); t.repeat.set(0.25, 0.25); return t; };
