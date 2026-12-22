@@ -9,6 +9,11 @@ export interface RouteData {
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const HC = 48, REACH = 46, FLAT = ROAD_HALF + 4.6;
 
+/** Ground levelled by earthworks beside the road: centre, radii and height of each flat, and how far its slopes run. */
+const PADS = [{ x: 818, z: 3737, a: 38, b: 38, y: 721.8, run: 22 }, { x: 752, z: 3757, a: 30, b: 32, y: 725, run: 34 }];
+/** How bare the soil is, from 0 to 1, on the cleared site below the temple. */
+export const bareEarth = (x: number, z: number) => 1 - smooth(0.92, 1.12, Math.hypot((x - 752) / 40, (z - 3750) / 52));
+
 /** Real hillside elevation, cut and filled so that both carriageways sit on it. */
 export class Ground {
   private hash = new Map<number, number[]>();
@@ -20,6 +25,10 @@ export class Ground {
     const { x0, z0, nx, nz, cell, scale } = this.t, fx = clamp((x - x0) / cell, 0, nx - 1.001), fz = clamp((z - z0) / cell, 0, nz - 1.001);
     const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, g = this.grid, o = j * nx + i;
     return ((g[o] * (1 - u) + g[o + 1] * u) * (1 - v) + (g[o + nx] * (1 - u) + g[o + nx + 1] * u) * v) / scale;
+  }
+  private cut(x: number, z: number, y: number, d: number) {
+    if (x < 660 || x > 880 || z < 3660 || z > 3840) return y; const near = smooth(FLAT, FLAT + 12, d);
+    for (const p of PADS) { const q = Math.hypot((x - p.x) / p.a, (z - p.z) / p.b), k = (1 - smooth(1, 1 + p.run / p.a, q)) * near; y += (p.y - y) * k; } return y;
   }
   /** Ground height and distance to the nearest road centreline (capped at REACH). */
   at(x: number, z: number): { y: number; d: number } {
@@ -34,12 +43,12 @@ export class Ground {
       }
     }
     const h = this.dem(x, z);
-    if (bestId < 0) return { y: h, d: REACH };
+    if (bestId < 0) return { y: this.cut(x, z, h, REACH), d: REACH };
     const p = this.roads[Math.floor(bestId / 1e6)], i = bestId % 1e6;
     if (best <= FLAT) {
       const c = Math.cos(p.psi[i]), s = Math.sin(p.psi[i]), al = (x - p.x(i)) * c + (z - p.z(i)) * s;
       return { y: p.y(i) + al * p.grade[i] - 0.22, d: Math.max(0, best) };
     }
-    const t = smooth(FLAT, REACH, best); return { y: (sy / sw - 0.22) * (1 - t) + h * t, d: best };
+    const t = smooth(FLAT, REACH, best); return { y: this.cut(x, z, (sy / sw - 0.22) * (1 - t) + h * t, best), d: best };
   }
 }

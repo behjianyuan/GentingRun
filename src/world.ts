@@ -9,7 +9,8 @@ import { StreetLamps } from './lamps';
 import { blocksView, LOOKOUT, Pavilion } from './landmarks';
 import { Castles } from './castle';
 import { known, Town } from './town';
-import { Ground, RouteData } from './ground';
+import { bareEarth, Ground, RouteData } from './ground';
+import { Approach, Bends, OPENINGS } from './bends';
 import { clamp, Path } from './path';
 import { canopyTexture, chevronTexture, facadeTexture, leafTexture, noiseTexture, rng, roadTexture, signTexture, windowGlowTexture } from './textures';
 
@@ -49,8 +50,8 @@ export class World {
     this.sky = this.makeSky(); s.add(this.sky);
     this.castles = new Castles(up, data.gohtong * data.step, (t) => this.signMat(t)); s.add(this.castles.root); this.blocks.push(...this.castles.clear);
     this.makeFar(data); this.makeBuildings(data);
-    this.divider = new Divider(up, down, data.gohtong * data.step - 20, [[-1, GAP[0]], GAP]); s.add(this.divider.root);
-    const gate = new Entrance(up, ground, this.matTree, (t) => this.signMat(t)); s.add(gate.root); const hall = new Pavilion(down, ground, (t) => this.signMat(t)); s.add(hall.root); const town = new Town(data, down, ground, this.matTree, (c) => this.facade(facadeTexture(), windowGlowTexture(), c)); s.add(town.root); this.signs.push(...town.glowing); this.blocks.push(...gate.clear, ...hall.clear, ...town.clear);
+    this.divider = new Divider(up, down, data.gohtong * data.step - 20, [[-1, GAP[0]], GAP], OPENINGS); s.add(this.divider.root);
+    const gate = new Entrance(up, ground, this.matTree, (t) => this.signMat(t)); s.add(gate.root); const hall = new Pavilion(down, ground, (t) => this.signMat(t)); s.add(hall.root); const town = new Town(data, down, ground, this.matTree, (c) => this.facade(facadeTexture(), windowGlowTexture(), c)); s.add(town.root); this.signs.push(...town.glowing); const bends = new Bends(down, ground, this.matTree, this.flora.near, (t) => this.signMat(t)); s.add(bends.root); const approach = new Approach(up, ground, (t) => this.signMat(t)); s.add(approach.root); this.blocks.push(...bends.clear, ...approach.clear, ...gate.clear, ...hall.clear, ...town.clear);
     this.makeRoad(up, false); this.makeRoad(down, true); this.makeSigns(data);
     this.lamps = new StreetLamps(s, up, down, low);
   }
@@ -204,6 +205,7 @@ export class World {
       const steep = clamp((0.86 - nm.getY(k)) * 6, 0, 1), verge = clamp((20 - ds[k]) / 10, 0, 1), n = r() * 0.05;
       C.setHSL(0.24, 0.33, 0.1 + verge * 0.13 + n); const red = steep * clamp((34 - ds[k]) / 14, 0, 1) * 0.75;
       col.set([C.r + (0.33 - C.r) * red, C.g + (0.2 - C.g) * red, C.b + (0.11 - C.b) * red], k * 3);
+      const bare = bareEarth(p.getX(k), p.getZ(k)); if (bare > 0) { const v = 0.85 + n * 5; for (const [j, q] of [0.56 * v, 0.33 * v, 0.19 * v].entries()) col[k * 3 + j] += (q - col[k * 3 + j]) * bare; }
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const m = new THREE.Mesh(g, this.matGround); m.receiveShadow = true; group.add(m);

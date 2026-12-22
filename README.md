@@ -42,7 +42,7 @@ R puts the car back on the road, M mutes, Esc returns to the menu.
 - Gear ratios, redlines and drivetrain losses are estimates, tuned to match the published performance.
 - Paint names and codes are the makers'. On-screen colours are visual matches, because makers do not publish RGB values.
 - The toll is at its mapped position and charges the car rate of RM5, in force since 28 May 2026. The plaza is modelled on a photograph and laid out by eye from a satellite view; eight lanes is an estimate.
-- The entrance sign, guard house, billboards, dividers, corner pavilion, Genting Permai shops and castle guard posts are modelled on photographs. Billboard artwork and shop names are invented, and most tower heights are estimates.
+- The entrance sign, guard house, billboards, dividers, corner pavilion, Genting Permai shops and castle guard posts are modelled on photographs. The Yu Feng Shun Ling Gong temple comes from a satellite view only, so its walls and heights are guesses; the phone-mast bend, LED screen and SkyWorlds hoarding (`src/bends.ts`) come from street photographs. Billboard artwork and shop names are invented, and most tower heights are estimates.
 - Traffic is simulated, not live. Vehicles keep a safe gap, slow for bends, overtake on the right, pick a toll lane and pay. The Light, Normal and Busy levels are estimates, not counts.
 - At night each lamp near the car is a real light with its own shadow, so shadows shorten, darken and swap from lamp to lamp. Lamp positions are evenly spaced every 32 m, not surveyed.
 - Building footprints are real. Many heights, and all façades, are approximations.

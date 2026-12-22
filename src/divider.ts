@@ -4,7 +4,7 @@ import { rng } from './textures';
 
 const canvas = (w: number, h: number, draw: (g: CanvasRenderingContext2D, r: () => number) => void) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!, rng(w + h * 3)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 /** Random rubble set in pale mortar. Tiles horizontally. */
-const stone = () => canvas(1024, 256, (g, r) => {
+export const stone = () => canvas(1024, 256, (g, r) => {
   g.fillStyle = '#918e82'; g.fillRect(0, 0, 1024, 256);
   for (let row = 0; row < 3; row++) for (let i = 0; i < 10; i++) {
     const w = 1024 / 10, x = (i + (row % 2) / 2) * w + (r() - 0.5) * 24, y = row * 86 + 42 + (r() - 0.5) * 16, l = 27 + r() * 17, tone = `hsl(${195 + r() * 40} ${4 + r() * 8}% ${l}%)`, n = 5 + Math.floor(r() * 3), rad = Array.from({ length: n }, () => 0.82 + r() * 0.36);
@@ -35,7 +35,7 @@ class Skin {
  */
 export class Divider {
   readonly root = new THREE.Group(); readonly downEnd: number;
-  constructor(private up: Path, down: Path, private end: number, private skip: [number, number][]) {
+  constructor(private up: Path, down: Path, private end: number, private skip: [number, number][], open: [number, number][] = []) {
     const e = up.at(end); let best = 1e9, di = 0; for (let i = 0; i < down.n; i++) { const d = Math.hypot(down.x(i) - e.x, down.z(i) - e.z); if (d < best) { best = d; di = i; } } this.downEnd = di * down.step;
     const wallM = new THREE.MeshLambertMaterial({ map: stone(), side: THREE.DoubleSide }), hedgeM = new THREE.MeshLambertMaterial({ map: leaves(), side: THREE.DoubleSide }), conM = new THREE.MeshLambertMaterial({ map: concrete(), side: THREE.DoubleSide }), chevM = new THREE.MeshLambertMaterial({ map: chevrons(), side: THREE.DoubleSide });
     const r = rng(77), STEP = 4 / 3, SPAN = 192; let near = 0;
@@ -61,7 +61,7 @@ export class Divider {
       const C = new Skin(), V = new Skin(); let run = false, bend = false;
       for (let i = a; i <= Math.min(di, a + 64); i++) {
         const l = ROAD_HALF + 0.85, psi = down.psi[i], P = (o: number, y: number, u: number, v: number) => [down.x(i) - Math.sin(psi) * o, down.y(i) + y, down.z(i) + Math.cos(psi) * o, u, v], x = down.x(i) - Math.sin(psi) * l, z = down.z(i) + Math.cos(psi) * l;
-        let clash = false; for (let j = 0; j < up.n; j += 2) if (Math.hypot(up.x(j) - x, up.z(j) - z) < 6.5) { clash = true; break; } if (clash) { run = bend = false; continue; }
+        let clash = open.some(([p, q]) => i * down.step > p && i * down.step < q); for (let j = 0; j < up.n; j += 2) if (Math.hypot(up.x(j) - x, up.z(j) - z) < 6.5) { clash = true; break; } if (clash) { run = bend = false; continue; }
         const u = (i * down.step) / 4, k = down.curv[i];
         C.row([P(l, -0.4, u, 0), P(l + 0.05, 1.02, u, 0.8), P(l + 0.33, 1.02, u, 1), P(l + 0.36, -1.2, u, 0)], run); run = true;
         // Downhill traffic runs against the stored direction, so u is reversed.
