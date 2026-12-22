@@ -13,6 +13,8 @@ const H = 0.52, G = 9.81, MU = 0.98, CDA = 0.62;
 export const IDLE = 800;
 /** Full pedal is firm, everyday braking rather than an emergency stop. */
 const PEDAL = 0.55;
+/** How fast the front wheels can be turned, in radians a second. Quick, so the car answers the driver at once. */
+const RACK = 4.5;
 /** Full lock follows from the published turning radius, measured at the outer front wheel. */
 const fullLock = (c: CarSpec) => Math.atan(c.wb / (Math.sqrt(c.turn ** 2 - c.wb ** 2) - c.track[0] / 2));
 const maxLock = (c: CarSpec, v: number) => Math.min(fullLock(c), Math.atan((c.wb * MU * G * 1.05) / Math.max(1, v * v)) + 0.05);
@@ -78,7 +80,7 @@ export class Car {
   }
 
   private step(dt: number, c: Controls) {
-    const { kg: M, wb: L, eff } = this.spec, A = L * 0.42, B = L * 0.58, IZ = M * 1.42;
+    const { kg: M, wb: L, eff } = this.spec, A = L * 0.42, B = L * 0.58, IZ = M * 1.12;
     let th = clamp(c.throttle, 0, 1), br = clamp(c.brake, 0, 1);
     if (br > 0.1 && th < 0.1 && this.vx < 0.4) this.reverse = true;
     if (th > 0.1 && this.vx > -0.4) this.reverse = false;
@@ -87,7 +89,7 @@ export class Car {
 
     // Steering: road wheels move at a finite rate and full lock is only available slowly.
     const v = Math.abs(this.vx), lock = maxLock(this.spec, v);
-    this.steer += clamp(c.steer * lock - this.steer, -1.9 * dt, 1.9 * dt);
+    this.steer += clamp(c.steer * lock - this.steer, -RACK * dt, RACK * dt);
 
     const ratio = this.gearbox(dt, th), cosG = 1 / Math.hypot(1, this.grade), sinG = this.grade * cosG;
     const along = Math.cos(angDiff(this.psi, this.path.at(this.s).psi));
@@ -107,10 +109,10 @@ export class Car {
     if (v > 0.5) {
       const d = this.vx >= 0 ? 1 : -1;
       af = Math.atan2(this.vy + A * this.r, v) - this.steer * d; ar = Math.atan2(this.vy - B * this.r, v);
-      const tyre = (al: number, Fz: number, Fx: number) => -Math.sqrt(Math.max(0.08, 1 - (Fx / (Fz * MU)) ** 2)) * Fz * MU * Math.sin(1.35 * Math.atan(9 * al));
+      const tyre = (al: number, Fz: number, Fx: number) => -Math.sqrt(Math.max(0.08, 1 - (Fx / (Fz * MU)) ** 2)) * Fz * MU * Math.sin(1.35 * Math.atan(13 * al));
       Fyf = tyre(af, Fzf, Fxf); Fyr = tyre(ar, Fzr, Fxr) * 1.06;
     }
-    this.slip = v > 3 ? clamp((Math.max(Math.abs(af), Math.abs(ar)) - 0.09) * 7, 0, 1) : 0;
+    this.slip = v > 3 ? clamp((Math.max(Math.abs(af), Math.abs(ar)) - 0.075) * 7, 0, 1) : 0;
 
     const cs = Math.cos(this.steer), sn = Math.sin(this.steer);
     const resist = 0.6 * this.cda * this.vx * v + dir * 0.013 * W;

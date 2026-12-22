@@ -11,7 +11,7 @@ export class Input {
   read(dt: number): Controls {
     const want = +this.any('ArrowRight', 'KeyD', 'pad-right') - +this.any('ArrowLeft', 'KeyA', 'pad-left');
     // Keys are on/off, so ease towards them; centre faster than we turn in.
-    const rate = want === 0 || Math.sign(want) !== Math.sign(this.steer) ? 5 : 2.6; this.steer += clamp(want - this.steer, -rate * dt, rate * dt);
+    const rate = want === 0 || Math.sign(want) !== Math.sign(this.steer) ? 11 : 6.5; this.steer += clamp(want - this.steer, -rate * dt, rate * dt);
     this.th += clamp(+this.any('ArrowUp', 'KeyW', 'pad-gas') - this.th, -6 * dt, 3 * dt); this.br += clamp(+this.any('ArrowDown', 'KeyS', 'pad-brake') - this.br, -8 * dt, 3.5 * dt);
     return { steer: this.steer, throttle: this.th, brake: this.br };
   }
