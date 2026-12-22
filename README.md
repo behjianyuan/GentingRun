@@ -28,8 +28,8 @@ Drive either road, either way. The divider opens about every 600 m for crossing 
 ## How it works
 
 - `tools/` turns OpenStreetMap roads and buildings plus open elevation tiles into `public/data`. To rebuild: `node tools/fetch-osm.mjs`, `node tools/fetch-elevation.mjs`, `npm run data`.
-- `src/car.ts` is the physics: tyre slip, weight transfer, hill gravity and three gearbox types. `src/cars.ts` holds the 10 cars.
-- `src/body.ts` builds the smooth car bodies and wheels; `src/mazda3.ts`, `src/city.ts`, `src/civic.ts`, `src/vios.ts`, `src/almera.ts` and `src/s70.ts` hold each shape and its paintwork.
+- `src/car.ts` is the physics: tyre slip, weight transfer, hill gravity and three gearbox types. `src/cars.ts` holds the 13 cars.
+- `src/body.ts` builds the smooth car bodies and wheels; `src/mazda3.ts`, `src/city.ts`, `src/civic.ts`, `src/vios.ts`, `src/almera.ts`, `src/s70.ts`, `src/hrv.ts`, `src/x70.ts` and `src/bmw330.ts` hold each shape and its paintwork.
 - `src/network.ts` joins the roads into a loop and picks where the divider opens; `src/breaks.ts` draws the gaps, hatching and posts.
 - `src/world.ts` builds terrain, road, forest and buildings, streaming detail around the car.
 - `npm test` drives every car up the whole route and compares it with published figures.
@@ -38,7 +38,7 @@ Drive either road, either way. The divider opens about every 600 m for crossing 
 
 - Power, torque, weight, 0-100 km/h and top speed are published figures from paultan.org, carbase.my and zigwheels.my (December 2026). Anything not published there is labelled so in the game.
 - Length, width, height, wheelbase, weight, tyre size and turning radius are Malaysian figures; Mazda sizes and weights come from a Malaysian spec sheet dated 22 October 2025. Mazda and Almera wheel track, and the Mazda gearing, are from other markets. No maker publishes CVT ratios, so those are assumptions tuned to the published performance.
-- All ten car bodies are shaped by eye from photographs, to the published length, width, height and wheelbase. The back of the S70 is a guess, as its photographs show only the front and side, and the Almera was drawn without a side-on view. The Mazda 3's grille, lamps and trim are separate parts drawn from close-up photographs (`src/mazdaFront.ts`); the back of the hatchback is a guess.
+- All thirteen car bodies are shaped by eye from photographs, to the published length, width, height and wheelbase. The back of the S70 is a guess, as its photographs show only the front and side, and the Almera was drawn without a side-on view. The X70 was drawn without a side-on view. Its track widths, those of the 330i, the 330i's turning radius and the gear ratios of both are estimates, as the Malaysian spec sheets leave them out. The Mazda 3's grille, lamps and trim are separate parts drawn from close-up photographs (`src/mazdaFront.ts`); the back of the hatchback is a guess.
 - First World Hotel (`src/firstWorld.ts`) uses the mapped outlines of its two towers, with colours, lift shafts and plaza roof from photographs. Its height and the exact roof layout are estimates, and the older photographs may not match the plaza roof today.
 - Gear ratios, redlines and drivetrain losses are estimates, tuned to match the published performance.
 - Paint names and codes are the makers'. On-screen colours are visual matches, because makers do not publish RGB values.

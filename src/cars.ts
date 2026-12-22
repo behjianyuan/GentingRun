@@ -4,6 +4,8 @@ export interface CarSpec {
   hp: number; hpRpm: number; nm: number; nmFrom: number; nmTo: number; kg: number; sprint: number | null; top: number | null;
   /** Sidewall size: width mm, aspect %, rim inches. */
   tyre: { w: number; a: number; r: number };
+  /** Rear tyres, when they differ from the front, and which wheels are driven. */
+  rear?: { w: number; a: number; r: number }; rwd?: boolean;
   /** Distance between left and right wheels, front and rear, and the published turning radius, in metres. */
   track: [number, number]; turn: number;
   l: number; w: number; h: number; wb: number; body: 'sedan' | 'fastback' | 'hatch';
@@ -27,6 +29,10 @@ export const CARS: CarSpec[] = [
   { id: 'city', name: 'Honda City', variant: '1.5L RS', engine: '1.5L petrol', box: 'cvt', boxName: 'CVT', hp: 119, hpRpm: 6600, nm: 145, nmFrom: 3900, nmTo: 4600, kg: 1134, sprint: 10.4, top: 195, tyre: { w: 185, a: 55, r: 16 }, track: [1.495, 1.485], turn: 5.0, l: 4.594, w: 1.748, h: 1.467, wb: 2.6, body: 'sedan', paint: { name: 'Meteoroid Gray Metallic', code: 'NH-904M', hex: '#4b5055', metal: 0.5 }, gears: CVT, final: 5.4, redline: 6700, eff: 0.67 },
   { id: 'vios', name: 'Toyota Vios', variant: '1.5L G', engine: '1.5L petrol', box: 'cvt', boxName: 'CVT', hp: 104, hpRpm: 6000, nm: 138, nmFrom: 3800, nmTo: 4500, kg: 1035, sprint: null, top: 180, tyre: { w: 205, a: 50, r: 17 }, track: [1.51, 1.5], turn: 5.2, l: 4.425, w: 1.74, h: 1.48, wb: 2.62, body: 'fastback', paint: { name: 'Nebula Blue Metallic', code: null, hex: '#0d2190', metal: 0.4 }, gears: CVT, final: 5.4, redline: 6300, eff: 0.68 },
   { id: 'almera', name: 'Nissan Almera', variant: '1.0L T', engine: '1.0L turbo petrol', box: 'cvt', boxName: 'CVT', hp: 99, hpRpm: 5000, nm: 152, nmFrom: 2400, nmTo: 4000, kg: 1114, sprint: null, top: null, tyre: { w: 205, a: 55, r: 16 }, track: [1.525, 1.535], turn: 5.3, l: 4.495, w: 1.74, h: 1.46, wb: 2.62, body: 'sedan', paint: { name: 'Monarch Orange', code: null, hex: '#c9501c', metal: 0.4 }, gears: CVT, final: 5.0, redline: 5800, eff: 0.7 },
+  { id: 'hrv', name: 'Honda HR-V', variant: '1.5L e:HEV RS', engine: '1.5L petrol hybrid', box: 'ev', boxName: 'e-CVT', hp: 129, hpRpm: 6000, nm: 253, nmFrom: 0, nmTo: 2000, kg: 1396, sprint: 8.8, top: 200, tyre: { w: 225, a: 50, r: 18 }, track: [1.537, 1.543], turn: 5.5, l: 4.385, w: 1.79, h: 1.591, wb: 2.61, body: 'hatch', paint: WHITE, gears: [1], final: 8.4, redline: 6000, eff: 0.88 },
+  // Track widths of the X70 and 330i, the turning radius of the 330i and both sets of gear ratios are not in the Malaysian spec sheets: these are estimates.
+  { id: 'x70', name: 'Proton X70', variant: '1.5TD Premium', engine: '1.5L turbo petrol', box: 'dct', boxName: '7-speed DCT', hp: 178, hpRpm: 5500, nm: 290, nmFrom: 2000, nmTo: 3500, kg: 1585, sprint: null, top: null, tyre: { w: 225, a: 55, r: 19 }, track: [1.56, 1.57], turn: 5.5, l: 4.532, w: 1.831, h: 1.694, wb: 2.67, body: 'hatch', paint: { name: 'Marine Blue Metallic', code: null, hex: '#123f86', metal: 0.4 }, gears: [3.9, 2.4, 1.55, 1.12, 0.87, 0.72, 0.6], final: 4.6, redline: 6000, eff: 0.85 },
+  { id: 'bmw330i', name: 'BMW 330i', variant: 'M Sport', engine: '2.0L turbo petrol', box: 'auto', boxName: '8-speed auto', hp: 258, hpRpm: 5000, nm: 400, nmFrom: 1550, nmTo: 4400, kg: 1590, sprint: 5.8, top: 250, tyre: { w: 225, a: 40, r: 19 }, rear: { w: 255, a: 35, r: 19 }, rwd: true, track: [1.587, 1.566], turn: 5.7, l: 4.709, w: 1.827, h: 1.435, wb: 2.851, body: 'sedan', paint: { name: 'Arctic Race Blue Metallic', code: null, hex: '#2c536b', metal: 0.42 }, gears: [5.25, 3.36, 2.172, 1.72, 1.316, 1, 0.822, 0.64], final: 2.81, redline: 6500, eff: 0.95 },
 ];
 /** Outside radius of a tyre in metres, from the size on its sidewall. */
 export const tyreRadius = (t: CarSpec['tyre']) => (t.r * 25.4) / 2000 + (t.w * t.a) / 100000;

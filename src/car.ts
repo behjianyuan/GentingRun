@@ -80,7 +80,7 @@ export class Car {
   }
 
   private step(dt: number, c: Controls) {
-    const { kg: M, wb: L, eff } = this.spec, A = L * 0.42, B = L * 0.58, IZ = M * 1.12;
+    const { kg: M, wb: L, eff, rwd } = this.spec, A = L * (rwd ? 0.5 : 0.42), B = L - A, IZ = M * 1.12;
     let th = clamp(c.throttle, 0, 1), br = clamp(c.brake, 0, 1);
     if (br > 0.1 && th < 0.1 && this.vx < 0.4) this.reverse = true;
     if (th > 0.1 && this.vx > -0.4) this.reverse = false;
@@ -103,14 +103,16 @@ export class Car {
     if (th < 0.05 && v > 2) drive -= (0.006 * this.rpm * Math.min(ratio, 14)) / this.rw; // engine braking
     if (this.reverse) drive = -drive;
     const dir = Math.sign(this.vx) || 0, bf = br * PEDAL * W;
-    const Fxf = clamp(drive - dir * bf * 0.65, -Fzf * MU * 0.97, Fzf * MU * 0.92), Fxr = clamp(-dir * bf * 0.35, -Fzr * MU * 0.8, Fzr * MU * 0.8);
+    // Driven rear wheels have stability control: it holds back power by as much grip as the bend is using.
+    const spare = Math.sqrt(Math.max(0.1, 1 - (this.ay / (MU * G)) ** 2));
+    const Fxf = clamp((rwd ? 0 : drive) - dir * bf * 0.65, -Fzf * MU * 0.97, Fzf * MU * 0.92), Fxr = clamp((rwd ? drive : 0) - dir * bf * 0.35, -Fzr * MU * 0.8, Fzr * MU * (rwd ? 0.92 * spare : 0.8));
 
     let Fyf = 0, Fyr = 0, af = 0, ar = 0;
     if (v > 0.5) {
       const d = this.vx >= 0 ? 1 : -1;
       af = Math.atan2(this.vy + A * this.r, v) - this.steer * d; ar = Math.atan2(this.vy - B * this.r, v);
       const tyre = (al: number, Fz: number, Fx: number) => -Math.sqrt(Math.max(0.08, 1 - (Fx / (Fz * MU)) ** 2)) * Fz * MU * Math.sin(1.35 * Math.atan(13 * al));
-      Fyf = tyre(af, Fzf, Fxf); Fyr = tyre(ar, Fzr, Fxr) * 1.06;
+      Fyf = tyre(af, Fzf, Fxf); Fyr = tyre(ar, Fzr, Fxr) * (rwd ? 1.12 : 1.06);
     }
     this.slip = v > 3 ? clamp((Math.max(Math.abs(af), Math.abs(ar)) - 0.075) * 7, 0, 1) : 0;
 
