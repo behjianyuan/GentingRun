@@ -1,8 +1,10 @@
 # Genting Run
 
-A browser driving game on the real road from Genting Sempah, through Gohtong Jaya, to Genting Highlands: about 18 km and 1,080 m of climbing, built from open map and elevation data.
+A browser driving game on the real road from Genting Sempah, through Gohtong Jaya, to Genting Highlands: about 18 km, finishing just over 1,000 m higher than it starts, built from open map and elevation data.
 
 ![First World Hotel in the game](docs/first-world-hotel.jpg)
+
+![The toll at Genting Highlands Entry](docs/toll.jpg)
 
 ## Play locally
 
@@ -31,6 +33,7 @@ R puts the car back on the road, M mutes, Esc returns to the menu.
 - Power, torque, weight, 0-100 km/h and top speed are published figures from paultan.org, carbase.my and zigwheels.my (December 2026). Anything not published there is labelled so in the game.
 - Gear ratios, redlines and drivetrain losses are estimates, tuned to match the published performance.
 - Paint names and codes are the makers'. On-screen colours are visual matches, because makers do not publish RGB values.
+- The toll is at its mapped position and charges the car rate of RM5, in force since 28 May 2026. The plaza is modelled on a photograph; the number of lanes beyond the picture is a guess.
 - Building footprints are real. Many heights, and all façades, are approximations.
 
 ## Credits

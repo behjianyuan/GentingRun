@@ -116,7 +116,10 @@ const nearestUp = (q) => { let bd = 1e9, bj = 0; for (let j = 0; j < up.length; 
   const sep = 10.8, push = down.map((q) => { const [d, j] = nearestUp(q); return d < sep && d > 2.5 ? [(q[0] - up[j][0]) / d * (sep - d), (q[1] - up[j][1]) / d * (sep - d)] : [0, 0]; });
   const px = smooth(push.map((v) => v[0]), 1.5), pz = smooth(push.map((v) => v[1]), 1.5); down.forEach((q, i) => { q[0] += px[i]; q[1] += pz[i]; });
 }
+const [tx, tz] = toXZ(3.3628387, 101.7750598); let ti = 0, td = 1e9; up.forEach((p, i) => { const d = Math.hypot(p[0] - tx, p[1] - tz); if (d < td) { td = d; ti = i; } });
 const upY = profile(up), downY = profile(down);
+// The plaza stands on level concrete.
+for (let i = -20, y0 = upY[ti]; i <= 20; i++) { const t = Math.min(1, Math.max(0, (20 - Math.abs(i)) / 12)), k = t * t * (3 - 2 * t); upY[ti + i] += (y0 - upY[ti + i]) * k; }
 // Where the carriageways run side by side they share one level.
 let minGap = 1e9; const gaps = [];
 const blended = downY.map((y, i) => {
@@ -148,13 +151,14 @@ for (const e of bld.elements) {
 }
 const pack = (p, y) => p.flatMap((q, i) => [+q[0].toFixed(2), +y[i].toFixed(2), +q[1].toFixed(2)]);
 const gj = toXZ(3.3995, 101.7695); let gi = 0, gd = 1e9; up.forEach((p, i) => { const d = Math.hypot(p[0] - gj[0], p[1] - gj[1]); if (d < gd) { gd = d; gi = i; } });
-await writeFile(new URL('route.json', outDir), JSON.stringify({ step: STEP, gohtong: gi, up: pack(up, upY), down: pack(down, downYs), terrain: { x0, z0, nx, nz, cell: CELL, scale: 20 }, buildings }));
+// Toll booth node 346190916 in OpenStreetMap, "Genting Highlands Entry".
+await writeFile(new URL('route.json', outDir), JSON.stringify({ step: STEP, gohtong: gi, toll: ti, up: pack(up, upY), down: pack(down, downYs), terrain: { x0, z0, nx, nz, cell: CELL, scale: 20 }, buildings }));
 await writeFile(new URL('terrain.bin', outDir), Buffer.from(grid.buffer));
 
 // ---------- report ----------
 const gr = upY.slice(1).map((v, i) => (v - upY[i]) / STEP);
 let minR = 1e9; const tight = []; for (let i = 3; i < up.length - 3; i++) { const R = radius(up, i, 3); minR = Math.min(minR, R); if (R < 18) tight.push(+(i * STEP / 1000).toFixed(2)); }
 const sg = [...gaps].sort((a, b) => a - b);
-console.log({ upKm: (up.length * STEP) / 1000, downKm: (down.length * STEP) / 1000, start: upY[0], gohtong: upY[gi], gohtongKm: gi * STEP / 1000, end: upY.at(-1), peak: Math.max(...upY), maxGrade: Math.max(...gr), minGrade: Math.min(...gr), minR, tight: tight.join(' '), gapPct: [0, .05, .25, .5, .75, .95].map((q) => +sg[Math.floor(q * (sg.length - 1))].toFixed(1)), grid: [nx, nz], buildings: buildings.length });
+console.log({ toll: `${ti * STEP} m, ${td.toFixed(1)} m from its mapped position, carriageway gap ${Math.min(...down.map((q) => Math.hypot(q[0] - up[ti][0], q[1] - up[ti][1]))).toFixed(1)} m`, upKm: (up.length * STEP) / 1000, downKm: (down.length * STEP) / 1000, start: upY[0], gohtong: upY[gi], gohtongKm: gi * STEP / 1000, end: upY.at(-1), peak: Math.max(...upY), maxGrade: Math.max(...gr), minGrade: Math.min(...gr), minR, tight: tight.join(' '), gapPct: [0, .05, .25, .5, .75, .95].map((q) => +sg[Math.floor(q * (sg.length - 1))].toFixed(1)), grid: [nx, nz], buildings: buildings.length });
 console.log(upY.filter((_, i) => i % 125 === 0).map((v) => Math.round(v)).join(' '));
 console.log(buildings.filter((b) => b.name || b.h > 30).sort((a, b) => b.area - a.area).slice(0, 40).map((b) => `${b.name}|h${b.h}|${b.area}|${b.pts[0]}`).join('\n'));

@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { autopilot, BARRIER, Car } from './car';
 import { CARS } from './cars';
-import { Path } from './path';
+import { Path, plazaAt } from './path';
+import { TollGate } from './toll';
 
-const data = JSON.parse(readFileSync('public/data/route.json', 'utf8')), up = new Path(data.up, data.step);
+const data = JSON.parse(readFileSync('public/data/route.json', 'utf8')), up = new Path(data.up, data.step); up.plaza = plazaAt(data.toll * data.step);
 const run = (car: Car, secs: number, f: () => { throttle: number; brake: number; steer: number }) => { for (let t = 0; t < secs; t += 1 / 60) car.update(1 / 60, f()); };
 
 describe('route', () => {
@@ -30,6 +31,22 @@ describe.each(CARS)('$name $variant', (spec) => {
     if (spec.sprint) expect(Math.abs(sprint - spec.sprint)).toBeLessThan(0.5); if (spec.top) expect(Math.abs(c.kmh - spec.top)).toBeLessThan(6);
     expect(h.kmh).toBeLessThan(c.kmh); expect(h.kmh).toBeGreaterThan(60);
   });
+});
+describe('toll', () => {
+  it('makes the driver stop, takes payment, opens, and lets the car through', () => {
+    const c = new Car(up), g = new TollGate(data.toll * data.step); c.place(g.s - 300); g.reset(c.s); let t = 0, stopped = false, hit = 0;
+    while (c.s < g.s + 60 && t < 90) { g.update(c, 1 / 60); c.update(1 / 60, autopilot(c)); t += 1 / 60; if (!g.paid && c.kmh < 1) stopped = true; hit = Math.max(hit, c.impact); }
+    expect(stopped).toBe(true); expect(g.paid).toBe(true); expect(hit).toBe(0); expect(c.s).toBeGreaterThan(g.s + 59);
+  });
+  it('blocks a car that does not stop', () => {
+    const c = new Car(up), g = new TollGate(data.toll * data.step); c.place(g.s - 40); g.reset(c.s); c.vx = 15; for (let t = 0; t < 2.6; t += 1 / 60) { g.update(c, 1 / 60); c.update(1 / 60, { throttle: 1, brake: 0, steer: 0 }); if (!g.paid) expect(c.s + c.spec.l / 2).toBeLessThan(g.s + 0.1); }
+  });
+  it.each([-12, -9, -4.5, 0, 0.6, 4.5, 9, 12])('never traps a car that arrives %s m off centre', (lat) => {
+    const c = new Car(up), g = new TollGate(data.toll * data.step); c.place(g.s - 24, lat); c.x -= Math.sin(up.at(c.s).psi) * (lat - c.lat); c.z += Math.cos(up.at(c.s).psi) * (lat - c.lat); g.reset(c.s); c.vx = 5;
+    let t = 0; while (c.s < g.s + 25 && t < 40) { g.update(c, 1 / 60); const near = g.s - c.s - 2.3, stop = !g.paid && near < 6 && near > 0; const steer = Math.max(-1, Math.min(1, (c.path.laneCentre(c.lat) - c.lat) * 0.5 - Math.sin(c.psi - up.at(c.s).psi) * 4)); c.update(1 / 60, { throttle: !stop && c.kmh < 15 ? 0.6 : 0, brake: stop && c.vx > 0.4 ? 0.7 : 0, steer }); t += 1 / 60; }
+    expect(c.s).toBeGreaterThan(g.s + 24);
+  });
+  it('is skipped when starting beyond it', () => { const g = new TollGate(3000); g.reset(9000); expect(g.paid).toBe(true); });
 });
 describe('handling', () => {
   it('brakes firmly but short of an emergency stop, and holds on a hill', () => {

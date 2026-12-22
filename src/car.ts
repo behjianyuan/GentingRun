@@ -1,8 +1,9 @@
 import { CARS, CarSpec, torque } from './cars';
-import { angDiff, clamp, Path } from './path';
+import { angDiff, clamp, Path, ROAD_HALF } from './path';
 
 export interface Controls { throttle: number; brake: number; steer: number } // steer: -1 left .. 1 right
-export const ROAD_HALF = 4.4, BARRIER = ROAD_HALF + 0.75;
+export { ROAD_HALF };
+export const BARRIER = ROAD_HALF + 0.75;
 
 const H = 0.52, G = 9.81, RW = 0.31, MU = 0.98, CDA = 0.62;
 export const IDLE = 800;
@@ -15,6 +16,8 @@ export class Car {
   x = 0; y = 0; z = 0; psi = 0; vx = 0; vy = 0; r = 0;
   s = 0; lat = 0; grade = 0; steer = 0; ax = 0; ay = 0;
   gear = 1; rpm = IDLE; reverse = false; slip = 0; throttle = 0; braking = false; impact = 0;
+  /** Distance of a closed toll barrier, if there is one ahead. */
+  gate: number | null = null;
   private shift = 0; private sinceShift = 9;
   /** Top speed in m/s: the published figure, or where power meets drag if none is published. */
   readonly vmax: number; private cda = CDA;
@@ -26,6 +29,7 @@ export class Car {
   }
 
   place(s: number, lat = -1.8) {
+    const pl = this.path.plaza; if (pl && s > pl.from - 25 && s < pl.to + 5) lat = this.path.laneCentre(lat);
     const p = this.path.at(s);
     Object.assign(this, { s, lat, psi: p.psi, x: p.x - Math.sin(p.psi) * lat, z: p.z + Math.cos(p.psi) * lat, y: p.y, grade: p.grade, vx: 0, vy: 0, r: 0, steer: 0, ax: 0, ay: 0, gear: 1, rpm: IDLE, reverse: false, slip: 0, impact: 0 });
   }
@@ -119,7 +123,7 @@ export class Car {
     const t = this.path.track(this.x, this.z, this.s); this.s = t.s; this.lat = t.lat;
     const p = this.path.at(this.s), e = angDiff(this.psi, p.psi);
     this.y = p.y; this.grade = p.grade;
-    const lim = BARRIER - (this.spec.w / 2) * Math.abs(Math.cos(e)) - (this.spec.l / 2 - 0.1) * Math.abs(Math.sin(e)), side = Math.sign(this.lat), over = Math.abs(this.lat) - lim;
+    const lim = this.path.halfAt(this.s) + 0.75 - (this.spec.w / 2) * Math.abs(Math.cos(e)) - (this.spec.l / 2 - 0.1) * Math.abs(Math.sin(e)), side = Math.sign(this.lat), over = Math.abs(this.lat) - lim;
     if (over > 0) {
       this.x += Math.sin(p.psi) * side * over; this.z -= Math.cos(p.psi) * side * over; this.lat -= side * over;
       // Split velocity into along-barrier and into-barrier parts.
@@ -133,8 +137,23 @@ export class Car {
       va -= Math.sign(va) * Math.min(Math.abs(va), 2.5 * dt);
       this.vx = va * Math.cos(e) + vn * Math.sin(e); this.vy = -va * Math.sin(e) + vn * Math.cos(e);
     }
+    this.islands(dt, p.psi, e);
+    if (this.gate !== null) { const over = this.s + this.spec.l / 2 - this.gate; if (over > 0 && over < 3) { if (this.vx > 0) { this.impact = Math.max(this.impact, this.vx); this.vx = this.vy = this.r = 0; } this.x -= Math.cos(p.psi) * over; this.z -= Math.sin(p.psi) * over; this.s -= over; } }
     // The two ends of the drive are closed off.
     if ((this.s <= 0.5 && this.vx * Math.cos(e) < 0) || (this.s >= this.path.length - 0.5 && this.vx * Math.cos(e) > 0)) { this.vx = this.vy = 0; }
+  }
+
+  /** Lane islands at the toll: glance off the sides, stop against the noses. */
+  private islands(dt: number, psi: number, e: number) {
+    const pl = this.path.plaza, half = this.spec.l / 2; if (!pl || this.s + half < pl.from || this.s - half > pl.to) return;
+    const c = this.path.laneCentre(this.lat), off = this.lat - c, side = Math.sign(off), over = Math.abs(off) - (pl.clear - this.spec.w) / 2;
+    if (over <= 0) return;
+    const nose = this.s + half - pl.from;
+    let push = over;
+    if (nose < 1.2 && over > 0.25) { // front corner met the island head: stop, and ease towards the open lane
+      if (this.vx > 0) this.impact = Math.max(this.impact, this.vx); this.x -= Math.cos(psi) * nose; this.z -= Math.sin(psi) * nose; this.s -= nose; this.vx = Math.min(0, this.vx); this.r = 0; push = Math.min(over, 1.4 * dt);
+    } else { const vn = this.vx * Math.sin(e) + this.vy * Math.cos(e); if (vn * side > 0) { this.impact = Math.max(this.impact, vn * side); this.vy -= vn * Math.cos(e); this.psi -= clamp(e, -0.4, 0.4) * Math.min(1, dt * 10); this.r *= 0.5; } }
+    this.x += Math.sin(psi) * side * push; this.z -= Math.cos(psi) * side * push; this.lat -= side * push;
   }
 }
 
@@ -143,7 +162,8 @@ export function autopilot(car: Car, comfort = 4.2, vmax = 22): Controls {
   const p = car.path, v = Math.max(0, car.vx);
   let target = vmax;
   for (let d = 0; d < 130; d += 4) { const k = Math.abs(p.at(car.s + d).curv); target = Math.min(target, Math.sqrt(comfort / Math.max(k, 1e-3) + 2 * 1.9 * Math.max(0, d - 6))); }
-  const look = 5 + v * 0.55, q = p.at(car.s + look), lane = -1.2;
+  if (car.gate !== null && car.gate > car.s) target = Math.min(target, Math.sqrt(2 * 1.9 * Math.max(0, car.gate - car.s - car.spec.l / 2 - 3)));
+  const look = 5 + v * 0.55, q = p.at(car.s + look), near = p.plaza ? clamp((75 - Math.abs(car.s + look - p.plaza.s)) / 45, 0, 1) : 0, lane = -1.2 - 1.05 * near;
   const dx = q.x - Math.sin(q.psi) * lane - car.x, dz = q.z + Math.cos(q.psi) * lane - car.z;
   const al = angDiff(Math.atan2(dz, dx), car.psi), want = Math.atan((2 * car.spec.wb * Math.sin(al)) / Math.hypot(dx, dz));
   const lock = maxLock(car.spec.wb, v), e = target - v;

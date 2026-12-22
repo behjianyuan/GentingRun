@@ -8,7 +8,8 @@ import { CARS } from './cars';
 import { Gauges } from './gauges';
 import { Ground, RouteData } from './ground';
 import { Input } from './input';
-import { angDiff, clamp, Path } from './path';
+import { angDiff, clamp, Path, plazaAt } from './path';
+import { TOLL_FEE, TollGate, TollPlaza } from './toll';
 import { World } from './world';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
@@ -29,9 +30,11 @@ async function boot() {
   const resize = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; frameTitle(); cam.updateProjectionMatrix(); };
   addEventListener('resize', resize); resize();
 
-  const up = new Path(data.up, data.step), down = new Path(data.down, data.step), ground = new Ground(data.terrain, new Uint16Array(bin), [up, down]);
+  const up = new Path(data.up, data.step), down = new Path(data.down, data.step); up.plaza = plazaAt(data.toll * data.step);
+  const ground = new Ground(data.terrain, new Uint16Array(bin), [up, down]);
   const world = new World(up, down, ground, data, low), model = new CarModel(CARS[0]), sound = new EngineSound(), input = new Input(document.querySelectorAll<HTMLElement>('[data-pad]'));
   world.scene.add(model.root); world.scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; world.scene.environmentIntensity = 0.55;
+  const gate = new TollGate(data.toll * data.step), plaza = new TollPlaza(up, gate.s); world.scene.add(plaza.root); let notice = 0;
   const saved = CARS.findIndex((c) => c.id === localStorage.getItem('car')); let pick = Math.max(0, saved), car = new Car(up, CARS[pick]);
   const gauges = new Gauges($<SVGSVGElement>('speedo'), $<SVGSVGElement>('tacho'), CARS[pick]);
   const choose = (i: number) => {
@@ -44,7 +47,7 @@ async function boot() {
   let state: State = 'loading', time = 0, clock = 0, startS = 40, shake = 0, snap = true, camYaw = 0; const gohtongS = data.gohtong * data.step, finishS = up.length - 45;
   const setState = (s: State) => { state = s; document.body.dataset.state = s; frameTitle(); };
   const jump = (s: number) => { car.place(s); world.stream(car.x, car.z, true); snap = true; };
-  const begin = (s: number) => { startS = s; time = 0; jump(s); sound.start(); setState('drive'); (document.activeElement as HTMLElement | null)?.blur(); };
+  const begin = (s: number) => { startS = s; time = 0; jump(s); gate.reset(s); notice = 0; sound.start(); setState('drive'); (document.activeElement as HTMLElement | null)?.blur(); };
   const title = () => { jump(13600); car.vx = 12; setState('title'); };
   $('full').onclick = () => begin(40); $('summit').onclick = () => begin(gohtongS + 330); $('again').onclick = () => begin(startS); $('back').onclick = title;
   input.onKey = (k) => { if (k === 'KeyR' && state === 'drive') { car.place(car.s); snap = true; } if (state === 'title' && k === 'ArrowLeft') choose(pick - 1); if (state === 'title' && k === 'ArrowRight') choose(pick + 1); if (k === 'KeyM') sound.toggle(); if (k === 'Escape' && state !== 'title') title(); };
@@ -78,7 +81,7 @@ async function boot() {
       look.set(car.x, car.y + 0.8, car.z); eye.lerp(tmp, snap ? 1 : 1 - Math.exp(-dt * 9)); if (state === 'end') look.set(car.x, car.y + 1.4, car.z);
     } else {
       camYaw = snap ? car.psi : camYaw + angDiff(car.psi, camYaw) * (1 - Math.exp(-dt * (3.2 + v * 0.12)));
-      const d = 5.3 + v * 0.045 + car.ax * 0.06, cx = Math.cos(camYaw), cz = Math.sin(camYaw);
+      const d = (5.3 + Math.max(0, 1.1 - cam.aspect) * 4) + v * 0.045 + car.ax * 0.06, cx = Math.cos(camYaw), cz = Math.sin(camYaw);
       tmp.set(car.x - cx * d, car.y + 2.05 - slope * d, car.z - cz * d); eye.x = tmp.x; eye.z = tmp.z; eye.y = snap ? tmp.y : eye.y + (tmp.y - eye.y) * (1 - Math.exp(-dt * 12));
       look.set(car.x + cx * 7, car.y + 1.05 + slope * 7, car.z + cz * 7);
     }
@@ -90,8 +93,10 @@ async function boot() {
   const tick = (dt: number) => {
     clock += dt;
     const ctl = state === 'title' || auto ? autopilot(car, auto ? 4.2 : 3, auto ? 22 : 13) : state === 'drive' ? input.read(dt) : { steer: 0, throttle: 0, brake: 1 };
+    const was = gate.paid, gap = gate.update(car, dt); if (gate.paid && !was) notice = 3.5; notice = Math.max(0, notice - dt); plaza.show(gate.open, gate.paid, car.lat, clock);
+    const ask = !gate.paid && gap < 260 && gap > -2; $('toll').hidden = state !== 'drive' || !(ask || notice > 0); if (ask) text('toll', gap > 12 ? `Toll ahead. Stop at the barrier to pay ${TOLL_FEE}` : `Stop here to tap, ${TOLL_FEE}`); else if (notice > 0) text('toll', `${TOLL_FEE} paid. Drive on`);
     car.update(dt, ctl); if (state === 'title' && car.s > up.length - 200) jump(13600);
-    if (state === 'drive') { time += dt; hud(dt); if (car.s >= finishS) { text('result', `${((finishS - startS) / 1000).toFixed(1)} km and ${Math.round(car.y - up.at(startS).y)} m of climbing in ${fmt(time)}.`); setState('end'); camYaw = hotel ? -2.2 : car.psi + 2.4; if (hotel) world.fog.density = 0.0008; } }
+    if (state === 'drive') { time += dt; hud(dt); if (car.s >= finishS) { text('result', `${((finishS - startS) / 1000).toFixed(1)} km and ${Math.round(car.y - up.at(startS).y)} m of climbing in ${fmt(time)}.${startS < gate.s ? ` Toll paid: ${TOLL_FEE}.` : ''}`); setState('end'); camYaw = hotel ? -2.2 : car.psi + 2.4; if (hotel) world.fog.density = 0.0008; } }
     model.update(car, dt, camera(dt)); world.stream(car.x, car.z); focus.set(car.x, car.y, car.z); if (state === 'end' && hotel) focus.copy(hotel); world.atmosphere(cam.position, focus, car.s, clock, dt, state === 'end'); sound.update(car, state === 'drive');
   };
   let auto = false, last = performance.now();
@@ -101,7 +106,7 @@ async function boot() {
     slow = raw > 0.024 && raw < 0.2 ? slow + raw : Math.max(0, slow - raw * 2); if (slow > 2.5 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.82); slow = 0; resize(); }
     requestAnimationFrame(frame);
   };
-  if (import.meta.env.DEV) Object.assign(window, { game: { data, ground, down, get car() { return car; }, choose, world, renderer, cam, tick, begin, jump, up, set auto(v: boolean) { auto = v; }, get ratio() { return ratio; }, render: () => renderer.render(world.scene, cam) } });
+  if (import.meta.env.DEV) Object.assign(window, { game: { data, gate, ground, down, get car() { return car; }, choose, world, renderer, cam, tick, begin, jump, up, set auto(v: boolean) { auto = v; }, get ratio() { return ratio; }, render: () => renderer.render(world.scene, cam) } });
   choose(pick); title(); world.fog.density = 0.0015; ($('full') as HTMLButtonElement).disabled = ($('summit') as HTMLButtonElement).disabled = false; requestAnimationFrame(frame);
 }
 boot().catch((e) => { console.error(e); $('lede').textContent = 'The game could not start. Check that your browser has WebGL (hardware acceleration) turned on, then reload.'; });

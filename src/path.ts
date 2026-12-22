@@ -4,7 +4,19 @@ export interface Sample { x: number; y: number; z: number; psi: number; grade: n
 export const angDiff = (a: number, b: number) => { let d = (a - b) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
+export const ROAD_HALF = 4.4;
+/** A toll plaza: the carriageway opens out into separate lanes divided by islands. */
+export interface Plaza { s: number; lanes: number; pitch: number; clear: number; from: number; to: number }
+export const plazaAt = (s: number): Plaza => ({ s, lanes: 6, pitch: 4.5, clear: 3.2, from: s - 14, to: s + 10 });
+
 export class Path {
+  plaza?: Plaza;
+  /** Half width of the carriageway at a given distance. */
+  halfAt(s: number) {
+    const p = this.plaza; if (!p) return ROAD_HALF; const d = s - p.s, t = d < 0 ? clamp((64 + d) / 34, 0, 1) : clamp((84 - d) / 48, 0, 1);
+    return ROAD_HALF + ((p.lanes * p.pitch) / 2 - ROAD_HALF) * t * t * (3 - 2 * t);
+  }
+  laneCentre(lat: number) { const p = this.plaza!; return (clamp(Math.floor(lat / p.pitch + p.lanes / 2), 0, p.lanes - 1) - (p.lanes - 1) / 2) * p.pitch; }
   readonly n: number; readonly length: number;
   readonly psi: Float32Array; readonly curv: Float32Array; readonly grade: Float32Array;
   constructor(readonly pts: ArrayLike<number>, readonly step: number) {

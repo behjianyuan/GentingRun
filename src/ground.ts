@@ -2,7 +2,7 @@ import { clamp, Path } from './path';
 import { ROAD_HALF } from './car';
 
 export interface RouteData {
-  step: number; gohtong: number; up: number[]; down: number[];
+  step: number; gohtong: number; toll: number; up: number[]; down: number[];
   terrain: { x0: number; z0: number; nx: number; nz: number; cell: number; scale: number };
   buildings: { name: string; h: number; area: number; pts: [number, number][] }[];
 }
@@ -29,8 +29,8 @@ export class Ground {
       for (const id of list) {
         const p = this.roads[Math.floor(id / 1e6)], i = id % 1e6, d = Math.hypot(p.x(i) - x, p.z(i) - z);
         if (d > REACH) continue;
-        if (d < best) { best = d; bestId = id; }
-        const w = Math.max(d - FLAT, 0.4) ** -3; sw += w; sy += w * p.y(i);
+        const e = d - (p.halfAt(i * p.step) - ROAD_HALF); if (e < best) { best = e; bestId = id; }
+        const w = Math.max(e - FLAT, 0.4) ** -3; sw += w; sy += w * p.y(i);
       }
     }
     const h = this.dem(x, z);
@@ -38,7 +38,7 @@ export class Ground {
     const p = this.roads[Math.floor(bestId / 1e6)], i = bestId % 1e6;
     if (best <= FLAT) {
       const c = Math.cos(p.psi[i]), s = Math.sin(p.psi[i]), al = (x - p.x(i)) * c + (z - p.z(i)) * s;
-      return { y: p.y(i) + al * p.grade[i] - 0.22, d: best };
+      return { y: p.y(i) + al * p.grade[i] - 0.22, d: Math.max(0, best) };
     }
     const t = smooth(FLAT, REACH, best); return { y: (sy / sw - 0.22) * (1 - t) + h * t, d: best };
   }

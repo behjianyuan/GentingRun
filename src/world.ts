@@ -79,22 +79,25 @@ export class World {
 
   private makeRoad(p: Path, other: boolean) {
     const tex = roadTexture(), road = new THREE.MeshLambertMaterial({ map: tex }), edge = new THREE.MeshLambertMaterial({ color: '#8d8c84', vertexColors: true, map: noiseTexture(150) });
+    const slab = new THREE.MeshLambertMaterial({ color: '#8f8e87', map: noiseTexture(165) });
     const steel = new THREE.MeshStandardMaterial({ color: '#b9bfc2', metalness: 0.35, roughness: 0.55, side: THREE.DoubleSide });
     const hidden = (i: number) => { if (!other) return false; const x = p.x(i), z = p.z(i); for (let j = 0; j < this.up.n; j++) if (Math.abs(this.up.x(j) - x) < 9.4 && Math.hypot(this.up.x(j) - x, this.up.z(j) - z) < 9.4) return true; return false; };
     const hide = Array.from({ length: p.n }, (_, i) => hidden(i));
     for (let a = 0; a < p.n - 1; a += 64) {
-      const b = Math.min(p.n - 1, a + 64), R = new Strip(), E = new Strip(), W = new Strip();
-      let run = false;
+      const b = Math.min(p.n - 1, a + 64), R = new Strip(), K = new Strip(), E = new Strip(), W = new Strip();
+      let run = false, wide = false;
       for (let i = a; i <= b; i++) {
         if (hide[i]) { run = false; continue; }
         const c = Math.cos(p.psi[i]), s = Math.sin(p.psi[i]), v = (i * p.step) / 12, P = (l: number, h: number): [number, number, number] => [p.x(i) - s * l, p.y(i) + h, p.z(i) + c * l];
-        const f = other ? -1 : 1, H = ROAD_HALF, Q = BARRIER + 0.55;
-        R.quadRow([[...P(-H, 0), 0, v * f, 1], [...P(0, 0.03), 0.5, v * f, 1], [...P(H, 0), 1, v * f, 1]], run);
+        const f = other ? -1 : 1, H = p.halfAt(i * p.step), Q = H + 1.3, was = wide; wide = H > ROAD_HALF + 0.3;
+        if (wide || was) K.quadRow([[...P(-H, 0), -H / 6, v * 2, 1], [...P(0, 0.03), 0, v * 2, 1], [...P(H, 0), H / 6, v * 2, 1]], run && was);
+        else if (i < b && p.halfAt((i + 1) * p.step) > ROAD_HALF + 0.3) K.quadRow([[...P(-H, 0), -H / 6, v * 2, 1], [...P(0, 0.03), 0, v * 2, 1], [...P(H, 0), H / 6, v * 2, 1]], false), wide = true;
+        if (!was || !wide) R.quadRow([[...P(-H, 0), 0, v * f, 1], [...P(0, 0.03), 0.5, v * f, 1], [...P(H, 0), 1, v * f, 1]], run && !was);
         E.quadRow([[...P(-Q, -0.9), 0, v * 2, 0.55], [...P(-Q, 0.02), 0.4, v * 2, 0.9], [...P(-H, -0.01), 0.8, v * 2, 0.8]], run);
         // keep winding by listing the right side centre-outwards
         const e2 = E.p.length / 3; E.quadRow([[...P(H, -0.01), 0, v * 2, 0.8], [...P(Q, 0.02), 0.4, v * 2, 0.9], [...P(Q, -0.9), 0.8, v * 2, 0.55]], false);
         if (run) { const o = e2 - 6; for (let k = 0; k < 2; k++) E.i.push(o + k, o + k + 1, e2 + k, o + k + 1, e2 + k + 1, e2 + k); }
-        for (const l of [-BARRIER - 0.1, BARRIER + 0.1]) {
+        for (const l of [-H - 0.85, H + 0.85]) {
           const o = W.p.length / 3, k = Math.sign(l) * 0.05;
           W.quadRow([[...P(l, 0.42), 0, 0, 1], [...P(l - k, 0.52), 0, 0, 1], [...P(l, 0.6), 0, 0, 1], [...P(l - k, 0.68), 0, 0, 1], [...P(l, 0.78), 0, 0, 1]], false);
           if (run) { const q = o - 18; for (let m = 0; m < 4; m++) W.i.push(q + m, q + m + 1, o + m, q + m + 1, o + m + 1, o + m); }
@@ -104,9 +107,9 @@ export class World {
         run = true;
       }
       // rows for the two kerbs were interleaved, so join the left kerb explicitly
-      if (!R.i.length) continue;
+      if (!E.p.length) continue;
       const mk = (S: Strip, m: THREE.Material) => { const o = new THREE.Mesh(S.geo(), m); o.receiveShadow = true; o.matrixAutoUpdate = false; this.scene.add(o); this.roadBits.push(o); };
-      fixLeft(E); mk(R, road); mk(E, edge); mk(W, steel);
+      fixLeft(E); if (R.i.length) mk(R, road); if (K.i.length) mk(K, slab); mk(E, edge); mk(W, steel);
     }
     function fixLeft(S: Strip) { // left rows start every 6 vertices; rebuild their joins
       S.i = []; const rows = S.p.length / 18;
@@ -116,7 +119,7 @@ export class World {
 
   private makeSigns(data: RouteData) {
     const p = this.up, spots: [number, number, number][] = [];
-    for (let i = 6; i < p.n - 6; i++) { const k = p.curv[i]; if (Math.abs(k) > 1 / 60 && i % 3 === 0) spots.push([i, -Math.sign(k), Math.sign(k)]); }
+    for (let i = 6; i < p.n - 6; i++) { const k = p.curv[i]; if (Math.abs(k) > 1 / 60 && i % 3 === 0 && p.halfAt(i * p.step) < ROAD_HALF + 0.1) spots.push([i, -Math.sign(k), Math.sign(k)]); }
     const g = new THREE.PlaneGeometry(0.75, 0.75), t = chevronTexture(), mk = (flip: boolean) => { const q = t.clone(); if (flip) { q.wrapS = THREE.RepeatWrapping; q.repeat.x = -1; q.offset.x = 1; q.needsUpdate = true; } return new THREE.MeshLambertMaterial({ map: q }); };
     for (const dir of [-1, 1]) {
       const list = spots.filter((q) => q[2] === dir), m = new THREE.InstancedMesh(g, mk(dir < 0), list.length), o = new THREE.Object3D();
