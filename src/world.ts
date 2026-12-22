@@ -11,6 +11,8 @@ import { StreetLamps } from './lamps';
 import { blocksView, LOOKOUT, Pavilion } from './landmarks';
 import { Castles } from './castle';
 import { known, Town } from './town';
+import { Outlets, WALL } from './outlets';
+import { Skyway } from './skyway';
 import { bareEarth, Ground, RouteData } from './ground';
 import { Approach, Bends, OPENINGS } from './bends';
 import { clamp, Path } from './path';
@@ -39,7 +41,7 @@ export class World {
   private matTree = new THREE.MeshLambertMaterial({ vertexColors: true, map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
   private matFern = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   private mood: Mood = MOODS.day; readonly lamps: StreetLamps; private facades: THREE.MeshLambertMaterial[] = []; private signs: THREE.MeshLambertMaterial[] = [];
-  private divider: Divider; readonly breaks: Breaks; private castles: Castles;
+  private divider: Divider; readonly breaks: Breaks; private skyway: Skyway; private castles: Castles;
   private get up() { return this.net.up; } private get down() { return this.net.down; }
   private roadBits: THREE.Object3D[] = [];
   private blocks: { x0: number; x1: number; z0: number; z1: number }[] = [];
@@ -55,7 +57,7 @@ export class World {
     this.castles = new Castles(up, data.gohtong * data.step, (t) => this.signMat(t)); s.add(this.castles.root); this.blocks.push(...this.castles.clear);
     this.makeFar(data); this.makeBuildings(data);
     this.divider = new Divider(up, down, data.gohtong * data.step - 20, [[-1, GAP[0]], GAP, ...net.openings.map((o) => o.up)], OPENINGS); s.add(this.divider.root);
-    const gate = new Entrance(up, ground, this.matTree, (t) => this.signMat(t)); s.add(gate.root); const hall = new Pavilion(down, ground, (t) => this.signMat(t)); s.add(hall.root); const town = new Town(data, down, ground, this.matTree, (c) => this.facade(facadeTexture(), windowGlowTexture(), c)); s.add(town.root); this.signs.push(...town.glowing); const bends = new Bends(down, ground, this.matTree, this.flora.near, (t) => this.signMat(t)); s.add(bends.root); const approach = new Approach(up, ground, (t) => this.signMat(t)); s.add(approach.root); this.blocks.push(...bends.clear, ...approach.clear, ...gate.clear, ...hall.clear, ...town.clear);
+    const gate = new Entrance(up, ground, this.matTree, (t) => this.signMat(t)); s.add(gate.root); const hall = new Pavilion(down, ground, (t) => this.signMat(t)); s.add(hall.root); const town = new Town(data, down, ground, this.matTree, (c) => this.facade(facadeTexture(), windowGlowTexture(), c)); s.add(town.root); this.signs.push(...town.glowing); const bends = new Bends(down, ground, this.matTree, this.flora.near, (t) => this.signMat(t)); s.add(bends.root); const approach = new Approach(up, ground, (t) => this.signMat(t)); s.add(approach.root); const outlets = new Outlets(up, down, ground, this.matTree, this.flora.near, (t) => this.signMat(t)); s.add(outlets.root); this.skyway = new Skyway(up, ground); s.add(this.skyway.root); this.blocks.push(...outlets.clear, ...this.skyway.clear, ...bends.clear, ...approach.clear, ...gate.clear, ...hall.clear, ...town.clear);
     this.breaks = new Breaks(net, (t) => this.signMat(t)); s.add(this.breaks.root);
     this.makeRoad(up, false); this.makeRoad(down, true); this.makeRoad(net.foot, false, true); this.makeSigns(data);
     this.lamps = new StreetLamps(s, up, down, low);
@@ -130,7 +132,7 @@ export class World {
         if (run) { const o = e2 - 6; for (let k = 0; k < 2; k++) E.i.push(o + k, o + k + 1, e2 + k, o + k + 1, e2 + k + 1, e2 + k); }
         for (const l of [-H - 0.85, H + 0.85]) {
           const at = i * p.step; if ((l > 0) !== other && broken(at)) { if (l > 0) joinR = -1; else joinL = -1; continue; }
-          if (plain ? false : other ? at <= this.divider.downEnd : (l > 0 && (this.divider.has(at) || at <= GAP[1])) || (l < 0 && at < 94)) { if (l > 0) joinR = -1; else joinL = -1; continue; }
+          if (plain ? false : other ? at <= this.divider.downEnd : (l > 0 && (this.divider.has(at) || at <= GAP[1])) || (l < 0 && (at < 94 || (at > WALL[0] && at < WALL[1])))) { if (l > 0) joinR = -1; else joinL = -1; continue; }
           const o = W.p.length / 3, k = Math.sign(l) * 0.05;
           W.quadRow([[...P(l, 0.42), 0, 0, 1], [...P(l - k, 0.52), 0, 0, 1], [...P(l, 0.6), 0, 0, 1], [...P(l - k, 0.68), 0, 0, 1], [...P(l, 0.78), 0, 0, 1]], false);
           const q = l < 0 ? joinL : joinR; if (l < 0) joinL = o; else joinR = o;
@@ -253,7 +255,7 @@ export class World {
     const want = open > 0 && !clear ? 0.00055 - open * 0.00042 : clear ? 0.0007 : 0.00055 + a * a * 0.0022 + a * patch * 0.0026; this.fog.density += (want - this.fog.density) * Math.min(1, dt * 0.6);
     const k = clamp(this.fog.density / 0.005, 0, 1); const m = this.mood, L = m.fogLow, H = m.fogHigh; this.fog.color.setRGB(L[0] + (H[0] - L[0]) * k, L[1] + (H[1] - L[1]) * k, L[2] + (H[2] - L[2]) * k, THREE.LinearSRGBColorSpace);
     this.sky.material.uniforms.haze.value = clamp(k * 1.1 - 0.08, 0, 0.94); this.sky.position.copy(cam);
-    this.sun.intensity = m.sunPower * (1 - k * 0.6); this.hemi.intensity = m.ambient * (1 + k * 0.26); this.lamps.update(lampS, onUp);
+    this.sun.intensity = m.sunPower * (1 - k * 0.6); this.hemi.intensity = m.ambient * (1 + k * 0.26); this.lamps.update(lampS, onUp); this.skyway.update(t);
     const q = 2; this.sun.target.position.set(Math.round(focus.x / q) * q, focus.y, Math.round(focus.z / q) * q); this.sun.position.copy(this.sun.target.position).add(C3.fromArray(m.sun));
   }
 }

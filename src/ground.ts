@@ -10,7 +10,7 @@ const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / 
 const HC = 48, REACH = 46, FLAT = ROAD_HALF + 4.6;
 
 /** Ground levelled by earthworks beside the road: centre, radii and height of each flat, and how far its slopes run. */
-const PADS = [{ x: 818, z: 3737, a: 38, b: 38, y: 721.8, run: 22 }, { x: 752, z: 3757, a: 30, b: 32, y: 725, run: 34 }];
+const PADS = [{ x: 818, z: 3737, a: 38, b: 38, y: 721.8, run: 22 }, { x: 752, z: 3757, a: 30, b: 32, y: 725, run: 34 }, { x: 488, z: -1428, a: 56, b: 56, y: 1065, run: 26 }];
 /** How bare the soil is, from 0 to 1, on the cleared site below the temple. */
 export const bareEarth = (x: number, z: number) => 1 - smooth(0.92, 1.12, Math.hypot((x - 752) / 40, (z - 3750) / 52));
 
@@ -27,7 +27,7 @@ export class Ground {
     return ((g[o] * (1 - u) + g[o + 1] * u) * (1 - v) + (g[o + nx] * (1 - u) + g[o + nx + 1] * u) * v) / scale;
   }
   private cut(x: number, z: number, y: number, d: number) {
-    if (x < 660 || x > 880 || z < 3660 || z > 3840) return y; const near = smooth(FLAT, FLAT + 12, d);
+    if ((x < 660 || x > 880 || z < 3660 || z > 3840) && (x < 400 || x > 580 || z < -1515 || z > -1340)) return y; const near = smooth(FLAT, FLAT + 12, d);
     for (const p of PADS) { const q = Math.hypot((x - p.x) / p.a, (z - p.z) / p.b), k = (1 - smooth(1, 1 + p.run / p.a, q)) * near; y += (p.y - y) * k; } return y;
   }
   /** Ground height and distance to the nearest road centreline (capped at REACH). */

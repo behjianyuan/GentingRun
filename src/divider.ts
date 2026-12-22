@@ -16,7 +16,7 @@ export const leaves = () => canvas(512, 512, (g, r) => {
   for (let i = 0; i < 2600; i++) { const x = r() * 512, y = r() * 512, a = r() * 6.283, s = 9 + r() * 12, t = i / 2600; g.fillStyle = `hsl(${88 + r() * 26} ${24 + r() * 16}% ${8 + t * 15 + r() * 8}%)`; for (const ox of [0, x > 480 ? -512 : 512]) { g.save(); g.translate(x + ox, y); g.rotate(a); g.beginPath(); g.ellipse(0, 0, s, s * 0.38, 0, 0, 7); g.fill(); g.restore(); } }
 });
 /** One 2 m chevron per tile, pointing along +u. */
-const chevrons = () => canvas(256, 128, (g, r) => {
+export const chevrons = () => canvas(256, 128, (g, r) => {
   g.fillStyle = '#f0b51d'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#26241f'; g.beginPath(); g.moveTo(60, 6); g.lineTo(136, 6); g.lineTo(200, 64); g.lineTo(136, 122); g.lineTo(60, 122); g.lineTo(124, 64); g.fill();
   for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(110,95,60,${r() * 0.16})`; g.fillRect(r() * 256, r() * 128, 2 + r() * 14, 1 + r() * 4); }
 });
