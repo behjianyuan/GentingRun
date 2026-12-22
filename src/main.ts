@@ -1,6 +1,5 @@
 import '@fontsource/barlow/400.css'; import '@fontsource/barlow/500.css'; import '@fontsource/barlow-condensed/600.css'; import './style.css';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EngineSound } from './audio';
 import { autopilot, Car } from './car';
 import { CarModel } from './carModel';
@@ -14,6 +13,7 @@ import { angDiff, clamp, Path, plazaAt } from './path';
 import { TOLL_FEE, TollGate, TollPlaza } from './toll';
 import { Level, LEVELS, Traffic } from './traffic';
 import { TrafficView } from './trafficView';
+import { reflections } from './reflections';
 import { World } from './world';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
@@ -37,20 +37,20 @@ async function boot() {
   const up = new Path(data.up, data.step), down = new Path(data.down, data.step); up.plaza = plazaAt(data.toll * data.step);
   const ground = new Ground(data.terrain, new Uint16Array(bin), [up, down]);
   const world = new World(up, down, ground, data, low), model = new CarModel(CARS[0]), sound = new EngineSound(), input = new Input(document.querySelectorAll<HTMLElement>('[data-pad]'));
-  world.scene.add(model.root); world.scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; world.scene.environmentIntensity = 0.55;
+  world.scene.add(model.root);
   const gate = new TollGate(data.toll * data.step), plaza = new TollPlaza(up, gate.s); world.scene.add(plaza.root); let notice = 0;
   const saved = CARS.findIndex((c) => c.id === localStorage.getItem('car')); let pick = Math.max(0, saved), car = new Car(up, CARS[pick]);
   const gauges = new Gauges($<SVGSVGElement>('speedo'), $<SVGSVGElement>('tacho'), CARS[pick]);
   const choose = (i: number) => {
     pick = (i + CARS.length) % CARS.length; const c = CARS[pick], old = car; car = new Car(up, c); car.place(old.s); Object.assign(car, { x: old.x, z: old.z, y: old.y, psi: old.psi, vx: old.vx, s: old.s, lat: old.lat }); model.set(c); gauges.fit(c); localStorage.setItem('car', c.id);
-    text('carname', c.name); text('variant', c.variant); text('count', `${pick + 1} of ${CARS.length}`); text('power', `${Math.round(c.hp)} hp`); text('torque', `${c.nm} Nm`); text('weight', `${c.kg.toLocaleString('en')} kg`); text('box', c.boxName);
+    text('carname', c.name); text('variant', c.variant); text('size', `${[c.l, c.w, c.h].map((v) => Math.round(v * 1000).toLocaleString('en')).join(' × ')} mm, ${c.tyre.w}/${c.tyre.a}R${c.tyre.r} tyres`); text('count', `${pick + 1} of ${CARS.length}`); text('power', `${Math.round(c.hp)} hp`); text('torque', `${c.nm} Nm`); text('weight', `${c.kg.toLocaleString('en')} kg`); text('box', c.boxName);
     text('sprint', c.sprint ? `${c.sprint} s` : 'Not published'); text('top', c.top ? `${c.top} km/h` : 'Not published'); text('paint', c.paint.name + (c.paint.code ? `, ${c.paint.code}` : '')); $('swatch').style.background = c.paint.hex;
   };
   const traffic = new Traffic(up, down, gate.s), cars = new TrafficView(traffic); world.scene.add(cars.root); let level: Level = 'normal', knock = 0;
   const setLevel = (l: Level) => { level = l; localStorage.setItem('traffic', l); traffic.set(l, car); document.querySelectorAll<HTMLInputElement>('[name=traffic]').forEach((r) => { r.checked = r.value === l; }); };
   document.querySelectorAll<HTMLInputElement>('[name=traffic]').forEach((r) => { r.onchange = () => setLevel(r.value as Level); });
   let daytime: Daytime = 'day';
-  const setDaytime = (d: Daytime) => { daytime = d; localStorage.setItem('daytime', d); world.setDaytime(d); renderer.toneMappingExposure = world.exposure; model.lights(MOODS[d].lamps > 0); cars.setDark(MOODS[d].lamps); document.querySelectorAll<HTMLInputElement>('[name=daytime]').forEach((r) => { r.checked = r.value === d; }); };
+  const setDaytime = (d: Daytime) => { daytime = d; localStorage.setItem('daytime', d); world.setDaytime(d); world.scene.environment = reflections(renderer, d); renderer.toneMappingExposure = world.exposure; model.lights(MOODS[d].lamps > 0); cars.setDark(MOODS[d].lamps); document.querySelectorAll<HTMLInputElement>('[name=daytime]').forEach((r) => { r.checked = r.value === d; }); };
   document.querySelectorAll<HTMLInputElement>('[name=daytime]').forEach((r) => { r.onchange = () => setDaytime(r.value as Daytime); });
   $('prev').onclick = () => choose(pick - 1); $('next').onclick = () => choose(pick + 1);
 

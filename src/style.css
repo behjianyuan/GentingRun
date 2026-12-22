@@ -61,3 +61,5 @@ h1 { font-size: clamp(64px, 13vw, 168px); line-height: .84; letter-spacing: -.02
 #opts { width: min(500px, 100%); display: grid; gap: 10px; }
 @media (max-height: 760px) { #opts { gap: 6px; } .seg span { padding: 7px 4px 8px; } }
 @media (max-height: 640px) and (min-width: 640px) { #opts { width: min(720px, 100%); grid-template-columns: 1fr 1fr; gap: 12px; } .seg span { font-size: 14px; } }
+.pick #size { font-size: 14px; opacity: .85; }
+@media (max-height: 430px) { .pick #size { font-size: 12px; margin-top: 0; } }

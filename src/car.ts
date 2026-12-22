@@ -1,15 +1,17 @@
-import { CARS, CarSpec, torque } from './cars';
+import { CARS, CarSpec, torque, tyreRadius } from './cars';
 import { angDiff, clamp, Path, ROAD_HALF } from './path';
 
 export interface Controls { throttle: number; brake: number; steer: number } // steer: -1 left .. 1 right
 export { ROAD_HALF };
 export const BARRIER = ROAD_HALF + 0.75;
 
-const H = 0.52, G = 9.81, RW = 0.31, MU = 0.98, CDA = 0.62;
+const H = 0.52, G = 9.81, MU = 0.98, CDA = 0.62;
 export const IDLE = 800;
 /** Full pedal is firm, everyday braking rather than an emergency stop. */
 const PEDAL = 0.55;
-const maxLock = (wb: number, v: number) => Math.min(0.6, Math.atan((wb * MU * G * 1.05) / Math.max(1, v * v)) + 0.05);
+/** Full lock follows from the published turning radius, measured at the outer front wheel. */
+const fullLock = (c: CarSpec) => Math.atan(c.wb / (Math.sqrt(c.turn ** 2 - c.wb ** 2) - c.track[0] / 2));
+const maxLock = (c: CarSpec, v: number) => Math.min(fullLock(c), Math.atan((c.wb * MU * G * 1.05) / Math.max(1, v * v)) + 0.05);
 
 /** Dynamic bicycle model: tyre slip, weight transfer, hill gravity and an automatic gearbox. */
 export class Car {
@@ -20,8 +22,10 @@ export class Car {
   gate: number | null = null;
   private shift = 0; private sinceShift = 9;
   /** Top speed in m/s: the published figure, or where power meets drag if none is published. */
-  readonly vmax: number; private cda = CDA;
+  /** Loaded tyres roll slightly smaller than their printed size. */
+  readonly rw: number; readonly vmax: number; private cda = CDA;
   constructor(readonly path: Path, readonly spec: CarSpec = CARS[0]) {
+    this.rw = tyreRadius(spec.tyre) * 0.97;
     let v = 20; while (v < 62 && spec.hp * 745.7 * spec.eff > (0.5 * 1.2 * CDA * v * v + 0.013 * spec.kg * G) * v) v += 0.1;
     // Published top speeds imply how slippery the car is: trim drag where the default would fall short.
     if (spec.top) { const t = spec.top / 3.6; this.cda = Math.min(CDA, ((spec.hp * 745.7 * spec.eff * 0.93) / t - 0.013 * spec.kg * G) / (0.6 * t * t)); }
@@ -43,7 +47,7 @@ export class Car {
 
   /** Updates rpm and gear; returns the overall ratio from engine to wheels. */
   private gearbox(dt: number, th: number) {
-    const c = this.spec, wheel = (Math.abs(this.vx) / RW) * 9.549; this.sinceShift += dt; this.shift = Math.max(0, this.shift - dt);
+    const c = this.spec, wheel = (Math.abs(this.vx) / this.rw) * 9.549; this.sinceShift += dt; this.shift = Math.max(0, this.shift - dt);
     if (this.reverse) { this.gear = 1; this.rpm += (clamp(wheel * 13, IDLE, 3500) - this.rpm) * Math.min(1, dt * 8); return 13; }
     if (c.box === 'ev') { // motor drives the wheels directly; the engine note follows demand
       this.gear = 1; const want = th < 0.05 ? IDLE : 1300 + th * 2700 + Math.abs(this.vx) * 32; this.rpm += (Math.min(want, c.redline) - this.rpm) * Math.min(1, dt * 2.2); return c.final;
@@ -73,7 +77,7 @@ export class Car {
     this.throttle = th; this.braking = br > 0.05;
 
     // Steering: road wheels move at a finite rate and full lock is only available slowly.
-    const v = Math.abs(this.vx), lock = maxLock(L, v);
+    const v = Math.abs(this.vx), lock = maxLock(this.spec, v);
     this.steer += clamp(c.steer * lock - this.steer, -1.9 * dt, 1.9 * dt);
 
     const ratio = this.gearbox(dt, th), cosG = 1 / Math.hypot(1, this.grade), sinG = this.grade * cosG;
@@ -82,10 +86,10 @@ export class Car {
     const Fzf = Math.max(800, (W * B) / L - shiftW), Fzr = Math.max(800, (W * A) / L + shiftW);
 
     // Below the converter's coupling speed the engine sits higher in its rev range than the wheels alone would allow.
-    const engine = this.spec.box === 'ev' ? v / RW * 9.549 * ratio : Math.max(this.rpm, 1500);
-    let drive = this.shift > 0 ? 0 : (th * torque(this.spec, engine) * ratio * eff) / RW;
+    const engine = this.spec.box === 'ev' ? v / this.rw * 9.549 * ratio : Math.max(this.rpm, 1500);
+    let drive = this.shift > 0 ? 0 : (th * torque(this.spec, engine) * ratio * eff) / this.rw;
     drive *= clamp((this.vmax - this.vx) * 1.2, 0, 1);
-    if (th < 0.05 && v > 2) drive -= (0.006 * this.rpm * Math.min(ratio, 14)) / RW; // engine braking
+    if (th < 0.05 && v > 2) drive -= (0.006 * this.rpm * Math.min(ratio, 14)) / this.rw; // engine braking
     if (this.reverse) drive = -drive;
     const dir = Math.sign(this.vx) || 0, bf = br * PEDAL * W;
     const Fxf = clamp(drive - dir * bf * 0.65, -Fzf * MU * 0.97, Fzf * MU * 0.92), Fxr = clamp(-dir * bf * 0.35, -Fzr * MU * 0.8, Fzr * MU * 0.8);
@@ -168,6 +172,6 @@ export function autopilot(car: Car, comfort = 4.2, vmax = 22, ahead?: { gap: num
   const look = 5 + v * 0.55, q = p.at(car.s + look), near = p.plaza ? clamp((75 - Math.abs(car.s + look - p.plaza.s)) / 45, 0, 1) : 0, lane = ahead ? -2.15 - 0.1 * near : -1.2 - 1.05 * near;
   const dx = q.x - Math.sin(q.psi) * lane - car.x, dz = q.z + Math.cos(q.psi) * lane - car.z;
   const al = angDiff(Math.atan2(dz, dx), car.psi), want = Math.atan((2 * car.spec.wb * Math.sin(al)) / Math.hypot(dx, dz));
-  const lock = maxLock(car.spec.wb, v), e = target - v;
+  const lock = maxLock(car.spec, v), e = target - v;
   return { steer: clamp(want / lock, -1, 1), throttle: clamp(e * 0.5 + 0.25, 0, 1) * (e > -0.5 ? 1 : 0), brake: clamp(-e * 0.35 - 0.1, 0, 1) };
 }

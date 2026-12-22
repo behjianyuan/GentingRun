@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { Car } from './car';
-import { CarSpec } from './cars';
+import { CarSpec, tyreRadius } from './cars';
+import { buildBody, Design, wheel } from './body';
+import { CITY } from './city';
+import { MAZDA3 } from './mazda3';
+import { S70 } from './s70';
+
+const design = (s: CarSpec): Design | null => s.id.startsWith('mazda3') ? MAZDA3[s.body === 'hatch' ? 'hatch' : 'sedan'] : s.id === 'city' ? CITY : s.id === 's70' ? S70 : null;
 
 /** Simplified shape built from each car's real length, width, height and wheelbase. Faces +x. No maker badges. */
 export class CarModel {
@@ -9,13 +15,17 @@ export class CarModel {
   constructor(spec: CarSpec) { this.root.rotation.order = 'YZX'; this.root.add(this.body); this.beam.visible = false; this.beam.position.set(2.5, 0.75, 0); this.beam.target.position.set(22, -0.7, 0); this.root.add(this.beam, this.beam.target); this.build(spec); }
   /** Headlights and tail lamps for evening and night. */
   lights(on: boolean) { this.lit = on; this.beam.visible = on; this.beam.intensity = on ? 55 : 0; this.lamp.emissiveIntensity = on ? 4 : 0.9; }
-  set(spec: CarSpec) { this.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }); this.body.clear(); for (const w of this.wheels) this.root.remove(w); this.wheels = []; this.build(spec); }
+  set(spec: CarSpec) { this.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as THREE.Material[]) m.dispose(); } }); this.body.clear(); for (const w of this.wheels) this.root.remove(w); this.wheels = []; this.build(spec); }
 
   private build(s: CarSpec) {
+    const d = design(s); if (d) {
+      const m = buildBody(d, s); this.lamp = m.lamp; this.brake = m.brake; this.lamp.emissiveIntensity = this.lit ? 4 : 0.9; this.body.add(...m.body);
+      for (const w of m.wheels) { const g = new THREE.Group(), r = new THREE.Group(); r.add(w.mesh); g.add(r); g.position.set(w.x, w.y, w.z); this.wheels.push(g); this.root.add(g); } return;
+    }
     const std = (color: string, roughness: number, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
-    const paint = new THREE.MeshPhysicalMaterial({ color: s.paint.hex, roughness: 0.36, metalness: s.paint.metal * 0.6, clearcoat: 1, clearcoatRoughness: 0.09 }), glass = std('#0d1318', 0.08, 0.6), dark = std('#17181a', 0.8), alloy = std('#9fa4a8', 0.35, 0.7), lamp = (this.lamp = std('#ffffff', 0.2, 0, { emissive: '#fff4d8', emissiveIntensity: this.lit ? 4 : 0.9 }));
+    const paint = new THREE.MeshPhysicalMaterial({ color: s.paint.hex, roughness: 0.36, metalness: s.paint.metal * 0.6, clearcoat: 1, clearcoatRoughness: 0.09 }), glass = std('#0d1318', 0.08, 0.6), dark = std('#17181a', 0.8), lamp = (this.lamp = std('#ffffff', 0.2, 0, { emissive: '#fff4d8', emissiveIntensity: this.lit ? 4 : 0.9 }));
     this.brake = std('#8c0d10', 0.3, 0, { emissive: '#ff1a12', emissiveIntensity: 0.25 });
-    const F = s.l / 2, R = -s.l / 2, T = s.h, W = s.w, ax = s.wb / 2, wr = 0.32, belt = T * 0.63, hood = T * 0.6;
+    const F = s.l / 2, R = -s.l / 2, T = s.h, W = s.w, ax = s.wb / 2, wr = tyreRadius(s.tyre), belt = T * 0.63, hood = T * 0.6;
     // Real bodies narrow towards the nose, tail and roof.
     const taper = (x: number, y: number) => (1 - 0.13 * Math.min(1, Math.abs(x) / F) ** 5) * (1 - 0.17 * Math.max(0, (y - belt) / (T - belt))) * (y < 0.4 ? 0.97 : 1);
     const shape = (g: THREE.BufferGeometry) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * taper(p.getX(i), p.getY(i))); g.computeVertexNormals(); };
@@ -38,8 +48,7 @@ export class CarModel {
     box(R + 0.06, T * 0.545, 0, 0.1, 0.025, W * 0.6, this.brake);
     if (s.body === 'hatch') box(R + 0.72, T - 0.05, 0, 0.26, 0.03, W * 0.68, paint);
     if (/RS|i-GT/.test(s.variant)) box(R + 0.24, tail.deck + 0.03, 0, 0.18, 0.03, W * 0.72, s.id === 's70' ? paint : std('#101112', 0.4));
-    const tyre = new THREE.CylinderGeometry(wr, wr, 0.21, 28).rotateX(Math.PI / 2), hub = new THREE.CylinderGeometry(0.225, 0.225, 0.215, 24).rotateX(Math.PI / 2), spoke = new THREE.BoxGeometry(0.42, 0.045, 0.225);
-    for (const [x, z] of [[ax, -1], [ax, 1], [-ax, -1], [-ax, 1]]) { const g = new THREE.Group(), r = new THREE.Group(), t = new THREE.Mesh(tyre, dark); t.castShadow = true; r.add(t, new THREE.Mesh(hub, std('#26282a', 0.6))); for (let i = 0; i < 5; i++) { const p = new THREE.Mesh(spoke, alloy); p.rotation.z = (i / 5) * Math.PI; r.add(p); } g.add(r); g.position.set(x, wr, z * (W / 2 - 0.13)); this.wheels.push(g); this.root.add(g); }
+for (const [x, z] of [[ax, -1], [ax, 1], [-ax, -1], [-ax, 1]]) { const g = new THREE.Group(), r = new THREE.Group(); r.add(wheel(s.tyre, 'ten', z)); g.add(r); g.position.set(x, wr, (z * s.track[x > 0 ? 0 : 1]) / 2); this.wheels.push(g); this.root.add(g); }
   }
   /** A small bump over the front or rear axle. */
   jolt(axle: number) { this.hop = 0.011; this.nod = axle ? -0.0028 : 0.0028; }
@@ -47,7 +56,7 @@ export class CarModel {
   update(c: Car, dt: number, along: number) {
     this.root.position.set(c.x, c.y + 0.01, c.z); this.root.rotation.set(0, -c.psi, Math.atan(c.grade * along));
     const k = Math.min(1, dt * 9); this.pitch += (c.ax * 0.006 - this.pitch) * k; this.roll += (-c.ay * 0.0085 - this.roll) * k; // body leans out of the bend
-    const fade = Math.exp(-dt * 20); this.hop *= fade; this.nod *= fade; this.body.position.y = this.hop; this.body.rotation.set(this.roll, 0, this.pitch + this.nod); this.spin -= (c.vx / 0.32) * dt;
+    const fade = Math.exp(-dt * 20); this.hop *= fade; this.nod *= fade; this.body.position.y = this.hop; this.body.rotation.set(this.roll, 0, this.pitch + this.nod); this.spin -= (c.vx / c.rw) * dt;
     this.wheels.forEach((w, i) => { w.rotation.y = i < 2 ? -c.steer : 0; w.children[0].rotation.z = this.spin; });
     this.brake.emissiveIntensity = c.braking ? 3.4 : this.lit ? 1 : 0.25;
   }

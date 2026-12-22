@@ -29,12 +29,15 @@ R puts the car back on the road, M mutes, Esc returns to the menu.
 
 - `tools/` turns OpenStreetMap roads and buildings plus open elevation tiles into `public/data`. To rebuild: `node tools/fetch-osm.mjs`, `node tools/fetch-elevation.mjs`, `npm run data`.
 - `src/car.ts` is the physics: tyre slip, weight transfer, hill gravity and three gearbox types. `src/cars.ts` holds the 10 cars.
+- `src/body.ts` builds the smooth car bodies and wheels; `src/mazda3.ts`, `src/city.ts` and `src/s70.ts` hold each shape and its paintwork.
 - `src/world.ts` builds terrain, road, forest and buildings, streaming detail around the car.
 - `npm test` drives every car up the whole route and compares it with published figures.
 
 ## Accuracy
 
 - Power, torque, weight, 0-100 km/h and top speed are published figures from paultan.org, carbase.my and zigwheels.my (December 2026). Anything not published there is labelled so in the game.
+- Length, width, height, wheelbase, weight, tyre size and turning radius are Malaysian figures; Mazda sizes and weights come from a Malaysian spec sheet dated 22 October 2025. Mazda and Almera wheel track, and the Mazda gearing, are from other markets. No maker publishes CVT ratios, so those are assumptions tuned to the published performance.
+- The Mazda 3, Honda City and Proton S70 bodies are shaped by eye from photographs, to the published length and wheelbase. The back of the S70 is a guess, as the photographs show only its front and side.
 - Gear ratios, redlines and drivetrain losses are estimates, tuned to match the published performance.
 - Paint names and codes are the makers'. On-screen colours are visual matches, because makers do not publish RGB values.
 - The toll is at its mapped position and charges the car rate of RM5, in force since 28 May 2026. The plaza is modelled on a photograph and laid out by eye from a satellite view; eight lanes is an estimate.
