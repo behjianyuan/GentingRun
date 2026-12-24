@@ -22,6 +22,7 @@ const maxLock = (c: CarSpec, v: number) => Math.min(fullLock(c), Math.atan((c.wb
 export class Car {
   x = 0; y = 0; z = 0; psi = 0; vx = 0; vy = 0; r = 0;
   s = 0; lat = 0; grade = 0; steer = 0; ax = 0; ay = 0;
+  /** Share of its dry grip the road gives: below 1 in the wet. */ grip = 1;
   gear = 1; rpm = IDLE; reverse = false; slip = 0; throttle = 0; braking = false; impact = 0;
   /** Distance of a closed toll barrier, if there is one ahead. */
   gate: number | null = null;
@@ -94,7 +95,7 @@ export class Car {
   }
 
   private step(dt: number, c: Controls) {
-    const { kg: M, wb: L, eff, rwd, awd } = this.spec, { mu: MU, stiff, sens, rack } = this.ch, A = L * (1 - this.ch.front), B = L - A, IZ = M * this.ch.yaw;
+    const { kg: M, wb: L, eff, rwd, awd } = this.spec, { stiff, sens, rack } = this.ch, MU = this.ch.mu * this.grip, A = L * (1 - this.ch.front), B = L - A, IZ = M * this.ch.yaw;
     let th = clamp(c.throttle, 0, 1), br = clamp(c.brake, 0, 1);
     if (br > 0.1 && th < 0.1 && this.vx < 0.4) this.reverse = true;
     if (th > 0.1 && this.vx > -0.4) this.reverse = false;

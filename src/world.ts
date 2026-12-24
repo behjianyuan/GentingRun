@@ -32,7 +32,7 @@ class Strip { // growing triangle buffer
 
 export class World {
   readonly scene = new THREE.Scene(); readonly sun = new THREE.DirectionalLight('#fff0d2', 3.6);
-  readonly fog = new THREE.FogExp2('#c3d2d6', 0.001);
+  readonly fog = new THREE.FogExp2('#c3d2d6', 0.001); /** Extra mist from the weather, as fog density. */ mist = 0;
   private hemi = new THREE.HemisphereLight('#d8e8f2', '#66734f', 2.3);
   private sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private chunks = new Map<string, Chunk>(); private queue: [number, number][] = []; private center = '';
@@ -258,7 +258,7 @@ export class World {
     const a = clamp((focus.y - 850) / 850, 0, 1), patch = 0.5 + 0.5 * Math.sin(s * 0.0031 + t * 0.02) * Math.sin(s * 0.0013 + 2);
     // The hilltop, 6 km away, shows from the bend by the pavilion.
     const open = 1 - clamp((Math.hypot(focus.x - LOOKOUT.x, focus.z - LOOKOUT.z) - 160) / 160, 0, 1);
-    const want = open > 0 && !clear ? 0.00055 - open * 0.00042 : clear ? 0.0007 : 0.00055 + a * a * 0.0022 + a * patch * 0.0026; this.fog.density += (want - this.fog.density) * Math.min(1, dt * 0.6);
+    const want = open > 0 && !clear ? 0.00055 - open * 0.00042 : clear ? 0.0007 : 0.00055 + a * a * 0.0022 + a * patch * 0.0026 + this.mist * (0.6 + 0.4 * patch); this.fog.density += (want - this.fog.density) * Math.min(1, dt * 0.6);
     const k = clamp(this.fog.density / 0.005, 0, 1); const m = this.mood, L = m.fogLow, H = m.fogHigh; this.fog.color.setRGB(L[0] + (H[0] - L[0]) * k, L[1] + (H[1] - L[1]) * k, L[2] + (H[2] - L[2]) * k, THREE.LinearSRGBColorSpace);
     this.sky.material.uniforms.haze.value = clamp(k * 1.1 - 0.08, 0, 0.94); this.sky.position.copy(cam);
     this.sun.intensity = m.sunPower * (1 - k * 0.6); this.hemi.intensity = m.ambient * (1 + k * 0.26); this.lamps.update(lampS, onUp); this.skyway.update(t);

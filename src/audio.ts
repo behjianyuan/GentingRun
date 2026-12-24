@@ -10,7 +10,7 @@ export function thump(c: BaseAudioContext, to: AudioNode, noise: AudioBuffer, t:
 export class EngineSound {
   private ctx?: AudioContext; private osc: OscillatorNode[] = []; private lp!: BiquadFilterNode; private out!: GainNode; private master!: GainNode; private road!: GainNode; private noise!: AudioBuffer; muted = false;
   /** Extra layers for a car with a voice of its own: the low thrum's level, a hard upper edge, and intake breath. */
-  private sub!: GainNode; private rasp!: OscillatorNode; private raspGain!: GainNode; private breath!: BiquadFilterNode; private breathGain!: GainNode;
+  private wet?: GainNode; private sub!: GainNode; private rasp!: OscillatorNode; private raspGain!: GainNode; private breath!: BiquadFilterNode; private breathGain!: GainNode;
   start() {
     if (this.ctx) { void this.ctx.resume(); return; }
     const c = (this.ctx = new AudioContext()); this.master = c.createGain(); this.master.connect(c.destination); this.master.gain.value = this.muted ? 0 : 1;
@@ -19,6 +19,7 @@ export class EngineSound {
     this.rasp = c.createOscillator(); this.rasp.type = 'sawtooth'; this.raspGain = c.createGain(); this.raspGain.gain.value = 0; this.rasp.connect(this.raspGain).connect(this.lp); this.rasp.start();
     const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.noise = b; const n = c.createBufferSource(); n.buffer = b; n.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; this.road = c.createGain(); this.road.gain.value = 0; n.connect(f).connect(this.road).connect(this.master); n.start();
+    const hiss = c.createBiquadFilter(); hiss.type = 'highpass'; hiss.frequency.value = 2600; this.wet = c.createGain(); this.wet.gain.value = this.raining ? 0.05 : 0; n.connect(hiss).connect(this.wet).connect(this.master);
     this.breath = c.createBiquadFilter(); this.breath.type = 'bandpass'; this.breath.Q.value = 1.4; this.breathGain = c.createGain(); this.breathGain.gain.value = 0; n.connect(this.breath).connect(this.breathGain).connect(this.master);
   }
   update(car: Car, on: boolean) {
@@ -32,6 +33,9 @@ export class EngineSound {
     this.breath.frequency.setTargetAtTime(280 + car.rpm * 0.11, t, 0.05); this.breathGain.gain.setTargetAtTime(v && on ? v.intake * load * (0.25 + 0.75 * car.rpm / car.spec.redline) * 0.09 : 0, t, 0.07);
     this.lp.frequency.setTargetAtTime((260 + car.rpm * 0.16 + load * 900) * (v?.bright ?? 1), t, 0.05); this.out.gain.setTargetAtTime(on ? (0.05 + load * 0.09) * (ev ? 0.12 : 1) : 0, t, 0.08); this.road.gain.setTargetAtTime(on ? Math.min(0.12, Math.abs(car.vx) * 0.004) : 0, t, 0.1);
   }
+  private raining = false;
+  /** The hiss of rain on the car. */
+  rain(on: boolean) { this.raining = on; this.wet?.gain.setTargetAtTime(on ? 0.05 : 0, this.ctx!.currentTime, 0.5); }
   stripe(speed: number, delay: number, rear: boolean) { if (this.ctx) thump(this.ctx, this.master, this.noise, this.ctx.currentTime + 0.005 + delay, speed, rear); }
   /** Bodywork knock: a dull thud with a short crunch, louder with speed. */
   crash(speed: number) {

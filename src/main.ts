@@ -11,6 +11,7 @@ import { Ground, RouteData } from './ground';
 import { Input } from './input';
 import { Network } from './network';
 import { garage } from './picker';
+import { Rain, Weather, WEATHER } from './rain';
 import { angDiff, clamp, plazaAt } from './path';
 import { TOLL_FEE, TollGate, TollPlaza } from './toll';
 import { Level, LEVELS, Traffic } from './traffic';
@@ -44,7 +45,7 @@ async function boot() {
   const saved = CARS.findIndex((c) => c.id === localStorage.getItem('car')); let pick = Math.max(0, saved), car = new Car(up, CARS[pick], net);
   const gauges = new Gauges($<SVGSVGElement>('speedo'), $<SVGSVGElement>('tacho'), CARS[pick]);
   const choose = (i: number) => {
-    pick = (i + CARS.length) % CARS.length; const c = CARS[pick], old = car; car = new Car(old.path, c, net); car.place(old.s); Object.assign(car, { x: old.x, z: old.z, y: old.y, psi: old.psi, vx: old.vx, s: old.s, lat: old.lat }); model.set(c); gauges.fit(c); localStorage.setItem('car', c.id);
+    pick = (i + CARS.length) % CARS.length; const c = CARS[pick], old = car; car = new Car(old.path, c, net); car.grip = old.grip; car.place(old.s); Object.assign(car, { x: old.x, z: old.z, y: old.y, psi: old.psi, vx: old.vx, s: old.s, lat: old.lat }); model.set(c); gauges.fit(c); localStorage.setItem('car', c.id);
     text('carname', c.name); text('variant', c.variant); text('size', `${[c.l, c.w, c.h].map((v) => Math.round(v * 1000).toLocaleString('en')).join(' × ')} mm, ${c.tyre.w}/${c.tyre.a}R${c.tyre.r}${c.rear ? `, rear ${c.rear.w}/${c.rear.a}R${c.rear.r}` : ' tyres'}`); text('power', `${Math.round(c.hp)} hp`); text('torque', `${c.nm} Nm`); text('weight', `${c.kg.toLocaleString('en')} kg`); text('box', c.boxName);
     text('sprint', c.sprint ? `${c.sprint} s` : c.sprintEst ? `About ${c.sprintEst} s (estimate)` : 'Not published'); text('top', c.top ? `${c.top} km/h` : 'Not published'); text('paint', c.paint.name + (c.paint.code ? `, ${c.paint.code}` : '')); $('swatch').style.background = c.paint.hex;
   };
@@ -54,6 +55,9 @@ async function boot() {
   let daytime: Daytime = 'day';
   const setDaytime = (d: Daytime) => { daytime = d; localStorage.setItem('daytime', d); world.setDaytime(d); world.scene.environment = reflections(renderer, d); renderer.toneMappingExposure = world.exposure; model.lights(MOODS[d].lamps > 0); cars.setDark(MOODS[d].lamps); document.querySelectorAll<HTMLInputElement>('[name=daytime]').forEach((r) => { r.checked = r.value === d; }); };
   document.querySelectorAll<HTMLInputElement>('[name=daytime]').forEach((r) => { r.onchange = () => setDaytime(r.value as Daytime); });
+  const rain = new Rain(); world.scene.add(rain.root);
+  const setWeather = (w: Weather) => { localStorage.setItem('weather', w); world.mist = WEATHER[w].mist; car.grip = WEATHER[w].grip; rain.root.visible = w === 'rain'; sound.rain(w === 'rain'); document.querySelectorAll<HTMLInputElement>('[name=weather]').forEach((r) => { r.checked = r.value === w; }); };
+  document.querySelectorAll<HTMLInputElement>('[name=weather]').forEach((r) => { r.onchange = () => setWeather(r.value as Weather); });
   $('prev').onclick = () => choose(pick - 1); $('next').onclick = () => choose(pick + 1); const all = $<HTMLDialogElement>('garage'), showAll = garage(all, CARS, choose); $('all').onclick = () => showAll(pick);
 
   let state: State = 'loading', time = 0, clock = 0, startS = 40, startDir: 1 | -1 = 1, from = 40, arrived = false, heading: 1 | -1 = 1, turn = 0, home = false, driven = 0, tolls = 0, news = '', shake = 0, snap = true, camYaw = 0; const gohtongS = data.gohtong * data.step, finishS = up.length - 45;
@@ -119,7 +123,7 @@ async function boot() {
     if (state === 'drive' && heading < 0 && !home && at < 60) { home = true; notice = 6; news = 'Back at Genting Sempah. The road loops round to climb again'; }
     if (state === 'title' && car.s > up.length - 200) jump(13600);
     if (state === 'drive') { time += dt; hud(dt); if (!arrived && car.path === up && car.s >= finishS && heading > 0) { arrived = true; text('result', `${(driven / 1000).toFixed(1)} km driven, ${Math.max(0, Math.round(car.y - up.at(from).y))} m higher than where you began, in ${fmt(time)}.${tolls ? ` Toll paid: ${TOLL_FEE}${tolls > 1 ? ` × ${tolls}` : ''}.` : ''}`); setState('end'); camYaw = -2.2; world.fog.density = 0.0008; } }
-    model.update(car, dt, camera(dt)); cars.update(cam.position, clock, dt); world.stream(car.x, car.z); focus.set(car.x, car.y, car.z); if (state === 'end') focus.copy(hotel); world.atmosphere(cam.position, focus, at, car.s, car.path === up, clock, dt, state === 'end'); sound.update(car, state === 'drive');
+    model.update(car, dt, camera(dt)); rain.update(cam.position, dt); cars.update(cam.position, clock, dt); world.stream(car.x, car.z); focus.set(car.x, car.y, car.z); if (state === 'end') focus.copy(hotel); world.atmosphere(cam.position, focus, at, car.s, car.path === up, clock, dt, state === 'end'); sound.update(car, state === 'drive');
   };
   let auto = false, last = performance.now();
   const frame = (now: number) => {
@@ -128,7 +132,7 @@ async function boot() {
     slow = raw > 0.024 && raw < 0.2 ? slow + raw : Math.max(0, slow - raw * 2); if (slow > 2.5 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.82); slow = 0; resize(); }
     requestAnimationFrame(frame);
   };
-  if (import.meta.env.DEV) Object.assign(window, { game: { traffic, cars, setLevel, data, gate, strips, get struck() { return struck; }, setDaytime, model, ground, down, net, get heading() { return heading; }, get state() { return state; }, get car() { return car; }, choose, world, renderer, cam, tick, begin, jump, up, set auto(v: boolean) { auto = v; }, get ratio() { return ratio; }, render: () => renderer.render(world.scene, cam) } });
-  const wanted = localStorage.getItem('daytime') as Daytime; const flow = localStorage.getItem('traffic') as Level; if (flow in LEVELS) level = flow; choose(pick); setLevel(level); setDaytime(DAYTIMES.includes(wanted) ? wanted : 'day'); title(); world.fog.density = 0.0015; ($('full') as HTMLButtonElement).disabled = ($('summit') as HTMLButtonElement).disabled = ($('descend') as HTMLButtonElement).disabled = false; requestAnimationFrame(frame);
+  if (import.meta.env.DEV) Object.assign(window, { game: { setWeather, traffic, cars, setLevel, data, gate, strips, get struck() { return struck; }, setDaytime, model, ground, down, net, get heading() { return heading; }, get state() { return state; }, get car() { return car; }, choose, world, renderer, cam, tick, begin, jump, up, set auto(v: boolean) { auto = v; }, get ratio() { return ratio; }, render: () => renderer.render(world.scene, cam) } });
+  const wanted = localStorage.getItem('daytime') as Daytime; const flow = localStorage.getItem('traffic') as Level; if (flow in LEVELS) level = flow; choose(pick); setLevel(level); setDaytime(DAYTIMES.includes(wanted) ? wanted : 'day'); const sky = localStorage.getItem('weather') as Weather; setWeather(sky in WEATHER ? sky : 'clear'); title(); world.fog.density = 0.0015; ($('full') as HTMLButtonElement).disabled = ($('summit') as HTMLButtonElement).disabled = ($('descend') as HTMLButtonElement).disabled = false; requestAnimationFrame(frame);
 }
 boot().catch((e) => { console.error(e); $('lede').textContent = 'The game could not start. Check that your browser has WebGL (hardware acceleration) turned on, then reload.'; });
