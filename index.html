@@ -24,7 +24,7 @@
   <section id="picker" aria-label="Choose your car">
     <div class="pick"><button id="prev" aria-label="Previous car">◀</button><div aria-live="polite"><h2 id="carname">Proton S70</h2><p><span id="variant"></span></p><p id="size"></p></div><button id="next" aria-label="Next car">▶</button></div>
     <dl><div><dt>Power</dt><dd id="power"></dd></div><div><dt>Torque</dt><dd id="torque"></dd></div><div><dt>Weight</dt><dd id="weight"></dd></div><div><dt>Gearbox</dt><dd id="box"></dd></div><div><dt>0-100 km/h</dt><dd id="sprint"></dd></div><div><dt>Top speed</dt><dd id="top"></dd></div></dl>
-    <p class="paint"><i id="swatch"></i><span id="paint"></span><span id="count"></span></p>
+    <p class="paint"><i id="swatch"></i><span id="paint"></span><button id="all" aria-haspopup="dialog">All cars</button></p>
   </section>
   <div id="opts"><fieldset id="when" class="seg"><legend>Time of day</legend>
     <label><input type="radio" name="daytime" value="morning" /><span>Morning</span></label><label><input type="radio" name="daytime" value="day" checked /><span>Day</span></label><label><input type="radio" name="daytime" value="evening" /><span>Evening</span></label><label><input type="radio" name="daytime" value="night" /><span>Night</span></label>
@@ -37,6 +37,7 @@
   <p class="credit">Road and buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Elevation: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a>.</p>
 </main>
 <section id="end"><h2>You made it to the top</h2><p id="result"></p><div class="starts"><button id="onward"><b>Keep driving</b><span>The road loops back down</span></button><button id="again"><b>Drive again</b><span>Same start</span></button><button id="back"><b>Change start</b><span>Back to the title</span></button></div></section>
+<dialog id="garage" aria-label="Choose your car"></dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

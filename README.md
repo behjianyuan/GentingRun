@@ -28,7 +28,7 @@ Drive either road, either way. The divider opens about every 600 m for crossing 
 ## How it works
 
 - `tools/` turns OpenStreetMap roads and buildings plus open elevation tiles into `public/data`. To rebuild: `node tools/fetch-osm.mjs`, `node tools/fetch-elevation.mjs`, `npm run data`.
-- `src/car.ts` is the physics: tyre slip, weight transfer, hill gravity and three gearbox types. `src/cars.ts` holds the 13 cars.
+- `src/car.ts` is the physics: tyre slip, weight transfer, hill gravity and three gearbox types. `src/cars.ts` holds the 26 cars; `src/picker.ts` is the All cars dialog that lists them in groups.
 - `src/body.ts` builds the smooth car bodies and wheels; `src/mazda3.ts`, `src/city.ts`, `src/civic.ts`, `src/vios.ts`, `src/almera.ts`, `src/s70.ts`, `src/hrv.ts`, `src/x70.ts` and `src/bmw330.ts` hold each shape and its paintwork.
 - `src/cabin.ts` adds depth to every car: the cabin behind see-through glass, the soft shadow under it and the brakes behind the spokes. `flanks()` in `src/body.ts` presses a shoulder, a door hollow, arch lips and a rear haunch into every body. Tail lamps are set back into the body under a smoked lens: `lamp()` in `src/body.ts` cuts the outline and puts the painted lamp on the floor of the recess. Raised light bars and rings stand on that floor (`bar()` and `ring()`), following each car's painted light line.
 - `src/network.ts` joins the roads into a loop and picks where the divider opens; `src/breaks.ts` draws the gaps, hatching and posts.

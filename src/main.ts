@@ -10,6 +10,7 @@ import { Gauges } from './gauges';
 import { Ground, RouteData } from './ground';
 import { Input } from './input';
 import { Network } from './network';
+import { garage } from './picker';
 import { angDiff, clamp, plazaAt } from './path';
 import { TOLL_FEE, TollGate, TollPlaza } from './toll';
 import { Level, LEVELS, Traffic } from './traffic';
@@ -44,7 +45,7 @@ async function boot() {
   const gauges = new Gauges($<SVGSVGElement>('speedo'), $<SVGSVGElement>('tacho'), CARS[pick]);
   const choose = (i: number) => {
     pick = (i + CARS.length) % CARS.length; const c = CARS[pick], old = car; car = new Car(old.path, c, net); car.place(old.s); Object.assign(car, { x: old.x, z: old.z, y: old.y, psi: old.psi, vx: old.vx, s: old.s, lat: old.lat }); model.set(c); gauges.fit(c); localStorage.setItem('car', c.id);
-    text('carname', c.name); text('variant', c.variant); text('size', `${[c.l, c.w, c.h].map((v) => Math.round(v * 1000).toLocaleString('en')).join(' × ')} mm, ${c.tyre.w}/${c.tyre.a}R${c.tyre.r}${c.rear ? `, rear ${c.rear.w}/${c.rear.a}R${c.rear.r}` : ' tyres'}`); text('count', `${pick + 1} of ${CARS.length}`); text('power', `${Math.round(c.hp)} hp`); text('torque', `${c.nm} Nm`); text('weight', `${c.kg.toLocaleString('en')} kg`); text('box', c.boxName);
+    text('carname', c.name); text('variant', c.variant); text('size', `${[c.l, c.w, c.h].map((v) => Math.round(v * 1000).toLocaleString('en')).join(' × ')} mm, ${c.tyre.w}/${c.tyre.a}R${c.tyre.r}${c.rear ? `, rear ${c.rear.w}/${c.rear.a}R${c.rear.r}` : ' tyres'}`); text('power', `${Math.round(c.hp)} hp`); text('torque', `${c.nm} Nm`); text('weight', `${c.kg.toLocaleString('en')} kg`); text('box', c.boxName);
     text('sprint', c.sprint ? `${c.sprint} s` : c.sprintEst ? `About ${c.sprintEst} s (estimate)` : 'Not published'); text('top', c.top ? `${c.top} km/h` : 'Not published'); text('paint', c.paint.name + (c.paint.code ? `, ${c.paint.code}` : '')); $('swatch').style.background = c.paint.hex;
   };
   const traffic = new Traffic(up, down, gate.s, net), cars = new TrafficView(traffic); world.scene.add(cars.root); let level: Level = 'normal', knock = 0;
@@ -53,7 +54,7 @@ async function boot() {
   let daytime: Daytime = 'day';
   const setDaytime = (d: Daytime) => { daytime = d; localStorage.setItem('daytime', d); world.setDaytime(d); world.scene.environment = reflections(renderer, d); renderer.toneMappingExposure = world.exposure; model.lights(MOODS[d].lamps > 0); cars.setDark(MOODS[d].lamps); document.querySelectorAll<HTMLInputElement>('[name=daytime]').forEach((r) => { r.checked = r.value === d; }); };
   document.querySelectorAll<HTMLInputElement>('[name=daytime]').forEach((r) => { r.onchange = () => setDaytime(r.value as Daytime); });
-  $('prev').onclick = () => choose(pick - 1); $('next').onclick = () => choose(pick + 1);
+  $('prev').onclick = () => choose(pick - 1); $('next').onclick = () => choose(pick + 1); const all = $<HTMLDialogElement>('garage'), showAll = garage(all, CARS, choose); $('all').onclick = () => showAll(pick);
 
   let state: State = 'loading', time = 0, clock = 0, startS = 40, startDir: 1 | -1 = 1, from = 40, arrived = false, heading: 1 | -1 = 1, turn = 0, home = false, driven = 0, tolls = 0, news = '', shake = 0, snap = true, camYaw = 0; const gohtongS = data.gohtong * data.step, finishS = up.length - 45;
   const setState = (s: State) => { state = s; document.body.dataset.state = s; frameTitle(); };
@@ -62,7 +63,7 @@ async function boot() {
   const begin = (s: number, dir: 1 | -1 = 1) => { startS = s; startDir = dir; time = driven = tolls = 0; arrived = dir < 0; home = dir > 0; from = net.upS(dir > 0 ? up : down, s); jump(s, dir); gate.reset(from); notice = 0; sound.start(); setState('drive'); (document.activeElement as HTMLElement | null)?.blur(); };
   const title = () => { jump(13600); car.vx = 12; setState('title'); };
   $('full').onclick = () => begin(40); $('summit').onclick = () => begin(gohtongS + 330); $('descend').onclick = () => begin(down.length - 70, -1); $('again').onclick = () => begin(startS, startDir); $('onward').onclick = () => { snap = true; setState('drive'); cam.fov = 60; (document.activeElement as HTMLElement | null)?.blur(); }; $('back').onclick = title;
-  input.onKey = (k) => { if (k === 'KeyT') setDaytime(DAYTIMES[(DAYTIMES.indexOf(daytime) + 1) % DAYTIMES.length]); if (k === 'KeyR' && state === 'drive') { const dir = car.path === down ? -1 : 1; car.place(car.s, undefined, dir); heading = dir; traffic.clearNear(car, 9); snap = true; } const radio = document.activeElement instanceof HTMLInputElement; if (state === 'title' && !radio && k === 'ArrowLeft') choose(pick - 1); if (state === 'title' && !radio && k === 'ArrowRight') choose(pick + 1); if (k === 'KeyM') sound.toggle(); if (k === 'Escape' && state !== 'title') title(); };
+  input.onKey = (k) => { if (k === 'KeyT') setDaytime(DAYTIMES[(DAYTIMES.indexOf(daytime) + 1) % DAYTIMES.length]); if (k === 'KeyR' && state === 'drive') { const dir = car.path === down ? -1 : 1; car.place(car.s, undefined, dir); heading = dir; traffic.clearNear(car, 9); snap = true; } const radio = document.activeElement instanceof HTMLInputElement || all.open; if (state === 'title' && !radio && k === 'ArrowLeft') choose(pick - 1); if (state === 'title' && !radio && k === 'ArrowRight') choose(pick + 1); if (k === 'KeyM') sound.toggle(); if (k === 'Escape' && state !== 'title') title(); };
 
   // Route line in the corner, north up.
   const box = (() => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of [up, down]) for (let i = 0; i < p.n; i++) { a = Math.min(a, p.x(i)); b = Math.max(b, p.x(i)); c = Math.min(c, p.z(i)); d = Math.max(d, p.z(i)); } return { a, b, c, d }; })();
