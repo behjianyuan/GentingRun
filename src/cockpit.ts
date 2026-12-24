@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CarSpec } from './cars';
+import { flagship } from './flagship';
 
 /** What the driver sees in front of them, car by car. Sizes are real: screens in inches, the rest in metres. */
 export interface Cockpit {
@@ -206,6 +207,7 @@ export function cockpit(s: CarSpec, dashX: number, top: number): THREE.Object3D[
   // Console between the seats: the gear selector, cupholders, armrest and whatever else the car keeps there.
   const ch2 = k.console === 'high' ? 0.34 : k.console === 'low' ? 0.13 : 0.22, cy = 0.41 + ch2 / 2, cx = dashX - 0.7, ct = cy + ch2 / 2; const cwd = k.console === 'high' ? 0.27 : 0.2, tun = k.tunnel ? std(k.tunnel, 0.6, k.tunnel === '#8f9499' || k.tunnel === '#8d9297' ? 0.6 : 0) : trim;
   if (k.open) { put(box(pad(1.0, 0.09, cwd, 0.03), tun), cx, ct - 0.045, 0); put(box(pad(0.5, ch2, cwd, 0.04), tun), cx - 0.25, cy, 0); } else put(box(pad(1.0, ch2, cwd, 0.04), tun), cx, cy, 0);
+  const own = flagship(s, k, dashX, top, ct, turn, fx); if (own) return out.concat(own); // five cars fit out their own console and wheel (flagship.ts)
   const sx = k.high ? fx(0.25, 0) - 0.05 : cx + 0.22, sy = k.high ? top - 0.25 : ct;
   if (k.high) put(box(pad(0.12, 0.1, 0.16, 0.03), trim), fx(0.29, 0) - 0.04, top - 0.29, 0);
   if (!k.high) put(slab(0.2, 0.004, 0.11, black), sx, ct + 0.001, 0); // the selector's surround
