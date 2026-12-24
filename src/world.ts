@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BARRIER, ROAD_HALF } from './car';
 import { FirstWorld, redGlobe } from './firstWorld';
-import { floraGeometries } from './flora';
+import { conifer, floraGeometries } from './flora';
 import { Breaks } from './breaks';
 import { Divider } from './divider';
 import { Network } from './network';
@@ -15,6 +15,7 @@ import { Outlets, WALL } from './outlets';
 import { Skyway } from './skyway';
 import { bareEarth, Ground, RouteData } from './ground';
 import { Approach, Bends, OPENINGS } from './bends';
+import { PARAPET, RAIL, Roadside, SEEN, SPLIT, walkway } from './roadside';
 import { clamp, Path } from './path';
 import { canopyTexture, chevronTexture, facadeTexture, leafTexture, noiseTexture, rng, roadTexture, signTexture, windowGlowTexture } from './textures';
 
@@ -36,12 +37,12 @@ export class World {
   private sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private chunks = new Map<string, Chunk>(); private queue: [number, number][] = []; private center = '';
   private hole = { value: new THREE.Vector4(1, 1, 0, 0) };
-  private flora = floraGeometries();
+  private flora = floraGeometries(); private pine = conifer(21);
   private matGround = new THREE.MeshLambertMaterial({ vertexColors: true, map: noiseTexture(120) });
   private matTree = new THREE.MeshLambertMaterial({ vertexColors: true, map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
   private matFern = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   private mood: Mood = MOODS.day; readonly lamps: StreetLamps; private facades: THREE.MeshLambertMaterial[] = []; private signs: THREE.MeshLambertMaterial[] = [];
-  private divider: Divider; readonly breaks: Breaks; private skyway: Skyway; private castles: Castles;
+  private divider: Divider; private side: Roadside; private sideDown: Roadside; readonly breaks: Breaks; private skyway: Skyway; private castles: Castles;
   private get up() { return this.net.up; } private get down() { return this.net.down; }
   private roadBits: THREE.Object3D[] = [];
   private blocks: { x0: number; x1: number; z0: number; z1: number }[] = [];
@@ -59,6 +60,9 @@ export class World {
     this.divider = new Divider(up, down, data.gohtong * data.step - 20, [[-1, GAP[0]], GAP, ...net.openings.map((o) => o.up)], OPENINGS); s.add(this.divider.root);
     const gate = new Entrance(up, ground, this.matTree, (t) => this.signMat(t)); s.add(gate.root); const hall = new Pavilion(down, ground, (t) => this.signMat(t)); s.add(hall.root); const town = new Town(data, down, ground, this.matTree, (c) => this.facade(facadeTexture(), windowGlowTexture(), c)); s.add(town.root); this.signs.push(...town.glowing); const bends = new Bends(down, ground, this.matTree, this.flora.near, (t) => this.signMat(t)); s.add(bends.root); const approach = new Approach(up, ground, (t) => this.signMat(t)); s.add(approach.root); const outlets = new Outlets(up, down, ground, this.matTree, this.flora.near, (t) => this.signMat(t)); s.add(outlets.root); this.skyway = new Skyway(up, ground); s.add(this.skyway.root); this.blocks.push(...outlets.clear, ...this.skyway.clear, ...bends.clear, ...approach.clear, ...gate.clear, ...hall.clear, ...town.clear);
     this.breaks = new Breaks(net, (t) => this.signMat(t)); s.add(this.breaks.root);
+    // Road edges from Street View. Above the split the downhill road is a road of its own, with parapets over its drops.
+    const G = data.gohtong * data.step, top = { from: 15300, to: (data.down.length / 3) * data.step - 40, chev: 0, drop: PARAPET };
+    this.side = new Roadside(up, ground, { from: 0, chev: G, drop: RAIL, seen: SEEN, skip: [[0, 94], WALL] }, { from: SPLIT, chev: G, drop: RAIL, seen: SEEN }); this.sideDown = new Roadside(down, ground, top, top, true); s.add(this.side.root, this.sideDown.root, walkway(up, ground));
     this.makeRoad(up, false); this.makeRoad(down, true); this.makeRoad(net.foot, false, true); this.makeSigns(data);
     this.lamps = new StreetLamps(s, up, down, low);
   }
@@ -132,7 +136,7 @@ export class World {
         if (run) { const o = e2 - 6; for (let k = 0; k < 2; k++) E.i.push(o + k, o + k + 1, e2 + k, o + k + 1, e2 + k + 1, e2 + k); }
         for (const l of [-H - 0.85, H + 0.85]) {
           const at = i * p.step; if ((l > 0) !== other && broken(at)) { if (l > 0) joinR = -1; else joinL = -1; continue; }
-          if (plain ? false : other ? at <= this.divider.downEnd : (l > 0 && (this.divider.has(at) || at <= GAP[1])) || (l < 0 && (at < 94 || (at > WALL[0] && at < WALL[1])))) { if (l > 0) joinR = -1; else joinL = -1; continue; }
+          if (plain ? false : (other ? at <= this.divider.downEnd || this.sideDown.has(l, i) : (l > 0 && (this.divider.has(at) || at <= GAP[1])) || (l < 0 && (at < 94 || (at > WALL[0] && at < WALL[1]))) || this.side.has(l, i))) { if (l > 0) joinR = -1; else joinL = -1; continue; }
           const o = W.p.length / 3, k = Math.sign(l) * 0.05;
           W.quadRow([[...P(l, 0.42), 0, 0, 1], [...P(l - k, 0.52), 0, 0, 1], [...P(l, 0.6), 0, 0, 1], [...P(l - k, 0.68), 0, 0, 1], [...P(l, 0.78), 0, 0, 1]], false);
           const q = l < 0 ? joinL : joinR; if (l < 0) joinL = o; else joinR = o;
@@ -213,12 +217,12 @@ export class World {
     for (let k = 0; k < p.count; k++) {
       const steep = clamp((0.86 - nm.getY(k)) * 6, 0, 1), verge = clamp((20 - ds[k]) / 10, 0, 1), n = r() * 0.05;
       C.setHSL(0.24, 0.33, 0.1 + verge * 0.13 + n); const red = steep * clamp((34 - ds[k]) / 14, 0, 1) * 0.75;
-      col.set([C.r + (0.33 - C.r) * red, C.g + (0.2 - C.g) * red, C.b + (0.11 - C.b) * red], k * 3);
+      col.set([C.r + (0.17 - C.r) * red, C.g + (0.27 - C.g) * red, C.b + (0.08 - C.b) * red], k * 3); // cut slopes grow over with ferns
       const bare = bareEarth(p.getX(k), p.getZ(k)); if (bare > 0) { const v = 0.85 + n * 5; for (const [j, q] of [0.56 * v, 0.33 * v, 0.19 * v].entries()) col[k * 3 + j] += (q - col[k * 3 + j]) * bare; }
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const m = new THREE.Mesh(g, this.matGround); m.receiveShadow = true; group.add(m);
-    const sets = [...this.flora.near, ...this.flora.far, this.flora.fern], lists: [THREE.Matrix4, THREE.Color][][] = sets.map(() => []), o = new THREE.Object3D();
+    const sets = [...this.flora.near, ...this.flora.far, this.flora.fern, this.pine], lists: [THREE.Matrix4, THREE.Color][][] = sets.map(() => []), o = new THREE.Object3D();
     const place = (kind: number, x: number, z: number, y: number, s: number, w: number, c: THREE.Color) => { o.position.set(x, y - 0.4, z); o.rotation.set((r() - 0.5) * 0.1, r() * 6.28, (r() - 0.5) * 0.1); o.scale.set(s * w, s, s * w); o.updateMatrix(); lists[kind].push([o.matrix.clone(), c]); };
     const tries = this.low ? 150 : 330;
     for (let t = 0; t < tries; t++) {
@@ -227,6 +231,8 @@ export class World {
       const alt = clamp((q.y - 1100) / 600, 0, 1); // cloud forest near the summit is shorter and mossier
       if (q.d < 17) { if (r() < 0.75) { C.setHSL(0.24 + r() * 0.05, 0.5, 0.3 + r() * 0.1); place(5, x, z, q.y + 0.2, 2.2 + r() * 2.6, 1.1, C.clone()); } else { C.setHSL(0.25, 0.42, 0.3); place(3, x, z, q.y - 1.5, 4 + r() * 3, 1.5, C.clone()); } continue; }
       C.setHSL(0.235 + r() * 0.075, 0.3 + r() * 0.16, 0.19 + r() * 0.12); const near = q.d < 42 && !this.low, h = (13 + r() * 13) * (1 - alt * 0.42) * clamp((q.d - 6) / 22, 0.45, 1);
+      // Pines were planted along the upper road, as Street View shows from about 900 m up.
+      if (q.y > 900 && q.d < 30 && r() < 0.3) { C.setHSL(0.27, 0.32, 0.2 + r() * 0.06); place(6, x, z, q.y, 15 + r() * 8, 1, C.clone()); continue; }
       place(near ? Math.floor(r() * 3) : 3 + Math.floor(r() * 2), x, z, q.y, h, 1.1 + r() * 0.5, C.clone());
     }
     sets.forEach((geo, k) => { const L = lists[k]; if (!L.length) return; const im = new THREE.InstancedMesh(geo, k === 5 ? this.matFern : this.matTree, L.length); L.forEach(([a, c], i) => { im.setMatrixAt(i, a); im.setColorAt(i, c); }); im.castShadow = k < 3; im.receiveShadow = false; im.computeBoundingSphere(); group.add(im); });

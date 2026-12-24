@@ -20,9 +20,9 @@ export const chevrons = () => canvas(256, 128, (g, r) => {
   g.fillStyle = '#f0b51d'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#26241f'; g.beginPath(); g.moveTo(60, 6); g.lineTo(136, 6); g.lineTo(200, 64); g.lineTo(136, 122); g.lineTo(60, 122); g.lineTo(124, 64); g.fill();
   for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(110,95,60,${r() * 0.16})`; g.fillRect(r() * 256, r() * 128, 2 + r() * 14, 1 + r() * 4); }
 });
-const concrete = () => canvas(256, 128, (g, r) => { g.fillStyle = '#aaa396'; g.fillRect(0, 0, 256, 128); for (let i = 0; i < 1500; i++) { const v = 110 + r() * 90; g.fillStyle = `rgba(${v},${v - 5},${v - 16},.28)`; g.fillRect(r() * 256, r() * 128, 2 + r() * 10, 2 + r() * 14); } });
+export const concrete = () => canvas(256, 128, (g, r) => { g.fillStyle = '#aaa396'; g.fillRect(0, 0, 256, 128); for (let i = 0; i < 1500; i++) { const v = 110 + r() * 90; g.fillStyle = `rgba(${v},${v - 5},${v - 16},.28)`; g.fillRect(r() * 256, r() * 128, 2 + r() * 10, 2 + r() * 14); } });
 
-class Skin {
+export class Skin {
   p: number[] = []; u: number[] = []; i: number[] = []; private prev = -1;
   row(pts: number[][], join: boolean) { const b = this.p.length / 3; for (const [x, y, z, u, v] of pts) { this.p.push(x, y, z); this.u.push(u, v); } if (join && this.prev >= 0) for (let k = 0; k < pts.length - 1; k++) this.i.push(this.prev + k, this.prev + k + 1, b + k, this.prev + k + 1, b + k + 1, b + k); this.prev = b; }
   quad(q: number[][]) { const b = this.p.length / 3; for (const [x, y, z, u, v] of q) { this.p.push(x, y, z); this.u.push(u, v); } this.i.push(b, b + 1, b + 2, b, b + 2, b + 3); }

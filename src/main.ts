@@ -104,7 +104,8 @@ async function boot() {
     cam.lookAt(look); const f = 60 + v * 0.42; if (Math.abs(f - cam.fov) > 0.05) { cam.fov = f; cam.updateProjectionMatrix(); } snap = false; return along;
   };
 
-  const strips = rumbleStrips(gohtongS); world.scene.add(makeRumble(up, strips)); let slow = 0, struck = 0;
+  // Yellow bars seen in Street View about 3.6 km and 10 km up; the red ones are before the roundabout.
+  const yellow = [3560, 3572, 3584, 3596, 3608], yellow2 = [9968, 9984, 10000, 10016, 10032], strips = [...yellow, ...rumbleStrips(gohtongS), ...yellow2]; world.scene.add(makeRumble(up, rumbleStrips(gohtongS)), makeRumble(up, [...yellow, ...yellow2], '#e0b22a')); let slow = 0, struck = 0;
   const tick = (dt: number) => {
     clock += dt;
     const ctl = state === 'title' || auto ? autopilot(car, auto ? 4.2 : 3, auto ? 22 : 13, level === 'off' ? undefined : traffic.ahead(car), auto ? heading : 1) : state === 'drive' ? input.read(dt) : { steer: 0, throttle: 0, brake: 1 };
