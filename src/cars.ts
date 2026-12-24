@@ -13,6 +13,21 @@ export interface CarSpec {
   paint: { name: string; code: string | null; hex: string; metal: number };
   /** eff: drivetrain efficiency, calibrated so that the published 0-100 km/h times come out right. */
   gears: number[]; final: number; redline: number; eff: number;
+  /** Seconds a geared automatic pauses before dropping straight to the right gear when the pedal is floored. Without it the box steps down one gear at a time. */
+  kickdown?: number;
+  /** The engine's own note. sub: weight of the low thrum. rasp: hard edge that comes in at high revs. intake: breathing under load. bright: how open the note is. By ear, not measured. */
+  voice?: { sub: number; rasp: number; intake: number; bright: number };
+  /** 0-100 km/h estimated from similar cars, for when the maker publishes none. */
+  sprintEst?: number;
+  /**
+   * Where this car's chassis differs from the shared figures in car.ts. Makers do not publish these, so they are estimates
+   * from the tyre size, weight, body height and suspension type.
+   * mu: tyre grip. stiff: how sharply the tyres answer a steering angle. front: share of the weight on the front wheels.
+   * yaw: resistance to turning, as a multiple of the weight. rack: how fast the front wheels follow the driver, rad/s.
+   * sens: how much grip a tyre loses as it is loaded harder, which is what makes a nose-heavy car push wide.
+   * roll, pitch: how far the body leans, in radians for each m/s² of cornering or braking.
+   */
+  chassis?: { mu?: number; stiff?: number; front?: number; yaw?: number; rack?: number; sens?: number; roll?: number; pitch?: number };
 }
 const WHITE = { name: 'Platinum White Pearl', code: 'NH-883P', hex: '#eceeed', metal: 0.05 }, SOUL = { name: 'Soul Red Crystal Metallic', code: '46V', hex: '#8e0a16', metal: 0.45 };
 const SKY = [3.552, 2.022, 1.452, 1.0, 0.708, 0.599], CVT = [2.6, 0.4];
@@ -20,6 +35,9 @@ const mazda = (id: string, two: boolean, hatch: boolean): CarSpec => ({
   id, name: 'Mazda 3', variant: `${two ? '2.0L' : '1.5L'} ${hatch ? 'Hatchback' : 'Sedan'}`, engine: `${two ? '2.0' : '1.5'}L petrol`, box: 'auto', boxName: '6-speed auto',
   hp: two ? 162 : 118, hpRpm: 6000, nm: two ? 213 : 153, nmFrom: 3400, nmTo: 4200, kg: two ? (hatch ? 1400 : 1402) : hatch ? 1382 : 1363, sprint: null, top: two ? null : 200,
   tyre: { w: 215, a: 45, r: 18 }, track: [1.57, 1.58], turn: 5.3, l: hatch ? 4.46 : 4.66, w: 1.795, h: hatch ? 1.435 : 1.44, wb: 2.725, body: hatch ? 'hatch' : 'sedan', paint: SOUL, gears: SKY, final: two ? 4.095 : 4.605, redline: 6500, eff: 0.82,
+  // The 1.5L sedan on 18-inch wheels is tuned on its own. 87 hp a tonne puts it near 12 s to 100 km/h, going by the Honda City's
+  // published 10.4 s at 105 hp a tonne; touring tyres, a nose-heavy engine bay and a torsion-beam rear axle make it soft and safe.
+  ...(two || hatch ? {} : { eff: 0.715, sprintEst: 12.3, kickdown: 0.42, voice: { sub: 0.3, rasp: 0.6, intake: 0.7, bright: 1.3 }, chassis: { mu: 0.9, stiff: 10.5, front: 0.61, yaw: 1.75, rack: 3.4, sens: 0.14, roll: 0.0115, pitch: 0.0085 } }),
 });
 export const CARS: CarSpec[] = [
   { id: 's70', name: 'Proton S70', variant: '1.5T i-GT', engine: '1.5L turbo petrol', box: 'dct', boxName: '7-speed DCT', hp: 178.5, hpRpm: 5500, nm: 290, nmFrom: 2000, nmTo: 3500, kg: 1312, sprint: 7.5, top: null, tyre: { w: 205, a: 50, r: 17 }, track: [1.552, 1.556], turn: 5.1, l: 4.602, w: 1.809, h: 1.466, wb: 2.627, body: 'sedan', paint: { name: 'Marine Blue', code: null, hex: '#123f86', metal: 0.4 }, gears: [3.9, 2.4, 1.55, 1.12, 0.87, 0.72, 0.6], final: 4.05, redline: 6000, eff: 0.85 },

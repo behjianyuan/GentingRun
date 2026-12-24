@@ -3,6 +3,7 @@ import { Car } from './car';
 import { CarSpec, tyreRadius } from './cars';
 import { ALMERA } from './almera';
 import { buildBody, Design, wheel } from './body';
+import { brake, cabin, groundShadow } from './cabin';
 import { BMW330 } from './bmw330';
 import { CITY } from './city';
 import { CIVIC } from './civic';
@@ -12,22 +13,23 @@ import { S70 } from './s70';
 import { VIOS } from './vios';
 import { X70 } from './x70';
 
-const design = (s: CarSpec): Design | null => s.id.startsWith('mazda3') ? MAZDA3[s.body === 'hatch' ? 'hatch' : 'sedan'] : s.id === 'city' ? CITY : s.id.startsWith('civic') ? CIVIC : s.id === 's70' ? S70 : s.id === 'vios' ? VIOS : s.id === 'almera' ? ALMERA : s.id === 'hrv' ? HRV : s.id === 'x70' ? X70 : s.id === 'bmw330i' ? BMW330 : null;
+const design = (s: CarSpec): Design | null => s.id === 'mazda3-15-sedan' ? MAZDA3.sedan15 : s.id.startsWith('mazda3') ? MAZDA3[s.body === 'hatch' ? 'hatch' : 'sedan'] : s.id === 'city' ? CITY : s.id.startsWith('civic') ? CIVIC : s.id === 's70' ? S70 : s.id === 'vios' ? VIOS : s.id === 'almera' ? ALMERA : s.id === 'hrv' ? HRV : s.id === 'x70' ? X70 : s.id === 'bmw330i' ? BMW330 : null;
 
 /** Simplified shape built from each car's real length, width, height and wheelbase. Faces +x. No maker badges. */
 export class CarModel {
   readonly root = new THREE.Group(); private body = new THREE.Group(); private wheels: THREE.Group[] = []; private brake!: THREE.MeshStandardMaterial; private lamp!: THREE.MeshStandardMaterial; private beam = new THREE.SpotLight('#fff3da', 0, 80, 0.36, 1, 1); private lit = false;
-  private pitch = 0; private roll = 0; private spin = 0;
+  private pitch = 0; private roll = 0; private spin = 0; private under?: THREE.Object3D;
   constructor(spec: CarSpec) { this.root.rotation.order = 'YZX'; this.root.add(this.body); this.beam.visible = false; this.beam.position.set(2.5, 0.75, 0); this.beam.target.position.set(22, -0.7, 0); this.root.add(this.beam, this.beam.target); this.build(spec); }
   /** Headlights and tail lamps for evening and night. */
-  private glow: THREE.MeshStandardMaterial[] = [];
+  private glow: THREE.MeshStandardMaterial[] = []; private stop: THREE.MeshStandardMaterial[] = [];
   lights(on: boolean) { for (const m of this.glow) m.emissiveIntensity = on ? 5 : 1.6; this.lit = on; this.beam.visible = on; this.beam.intensity = on ? 55 : 0; this.lamp.emissiveIntensity = on ? 4 : 0.9; }
-  set(spec: CarSpec) { this.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as THREE.Material[]) m.dispose(); } }); this.body.clear(); for (const w of this.wheels) this.root.remove(w); this.wheels = []; this.build(spec); }
+  set(spec: CarSpec) { this.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as THREE.Material[]) m.dispose(); } }); this.body.clear(); for (const w of this.wheels) this.root.remove(w); this.wheels = []; if (this.under) this.root.remove(this.under); this.under = undefined; this.build(spec); }
 
-  private build(s: CarSpec) { this.glow = [];
+  private build(s: CarSpec) { this.glow = []; this.stop = [];
     const d = design(s); if (d) {
-      const m = buildBody(d, s); this.lamp = m.lamp; this.brake = m.brake; this.glow = m.glow; for (const q of m.glow) q.emissiveIntensity = this.lit ? 5 : 1.6; this.lamp.emissiveIntensity = this.lit ? 4 : 0.9; this.body.add(...m.body);
-      for (const w of m.wheels) { const g = new THREE.Group(), r = new THREE.Group(); r.add(w.mesh); g.add(r); g.position.set(w.x, w.y, w.z); this.wheels.push(g); this.root.add(g); } return;
+      const m = buildBody(d, s); this.lamp = m.lamp; this.brake = m.brake; this.glow = m.glow; this.stop = m.stop; for (const q of m.glow) q.emissiveIntensity = this.lit ? 5 : 1.6; this.lamp.emissiveIntensity = this.lit ? 4 : 0.9; this.body.add(...m.body);
+      for (const w of m.wheels) { const g = new THREE.Group(), r = new THREE.Group(); r.add(w.mesh); g.add(r); g.position.set(w.x, w.y, w.z); if (d.detail) g.add(brake(s.tyre, w.x > 0, Math.sign(w.z))); this.wheels.push(g); this.root.add(g); }
+      if (d.detail) { this.body.add(...cabin(s)); this.root.add((this.under = groundShadow(s))); } return;
     }
     const std = (color: string, roughness: number, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
     const paint = new THREE.MeshPhysicalMaterial({ color: s.paint.hex, roughness: 0.36, metalness: s.paint.metal * 0.6, clearcoat: 1, clearcoatRoughness: 0.09 }), glass = std('#0d1318', 0.08, 0.6), dark = std('#17181a', 0.8), lamp = (this.lamp = std('#ffffff', 0.2, 0, { emissive: '#fff4d8', emissiveIntensity: this.lit ? 4 : 0.9 }));
@@ -62,9 +64,9 @@ for (const [x, z] of [[ax, -1], [ax, 1], [-ax, -1], [-ax, 1]]) { const g = new T
   private hop = 0; private nod = 0;
   update(c: Car, dt: number, along: number) {
     this.root.position.set(c.x, c.y + 0.01, c.z); this.root.rotation.set(0, -c.psi, Math.atan(c.grade * along));
-    const k = Math.min(1, dt * 9); this.pitch += (c.ax * 0.006 - this.pitch) * k; this.roll += (-c.ay * 0.0085 - this.roll) * k; // body leans out of the bend
+    const k = Math.min(1, dt * 9); this.pitch += (c.ax * (c.spec.chassis?.pitch ?? 0.006) - this.pitch) * k; this.roll += (-c.ay * (c.spec.chassis?.roll ?? 0.0085) - this.roll) * k; // body leans out of the bend
     const fade = Math.exp(-dt * 20); this.hop *= fade; this.nod *= fade; this.body.position.y = this.hop; this.body.rotation.set(this.roll, 0, this.pitch + this.nod); this.spin -= (c.vx / c.rw) * dt;
     this.wheels.forEach((w, i) => { w.rotation.y = i < 2 ? -c.steer : 0; w.children[0].rotation.z = this.spin; });
-    this.brake.emissiveIntensity = c.braking ? 3.4 : this.lit ? 1 : 0.25;
+    this.brake.emissiveIntensity = c.braking ? 3.4 : this.lit ? 1 : 0.25; for (const m of this.stop) m.emissiveIntensity = this.brake.emissiveIntensity;
   }
 }

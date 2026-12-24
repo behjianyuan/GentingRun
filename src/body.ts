@@ -10,7 +10,7 @@ import { CarSpec, tyreRadius } from './cars';
 export type P3 = [number, number, number]; export type Row = P3[]; export type View = 'side' | 'top' | 'nose' | 'rear';
 export interface Design {
   key: string; rows: Row[]; /** Row where the back of the car begins. */ tail: number; tailX: number; noseX: number; arch: number;
-  paint: (sheet: Sheet, rows: Row[]) => void; rim: 'ten' | 'tenDark' | 'blade' | 'seven' | 'twin' | 'split' | 'loop' | 'star' | 'forge'; handles: { x: number; y: number; z: number }[]; mirror: P3; trim: 'paint' | 'black'; pipes: number; /** Exhaust on the right only. */ onePipe?: boolean; fin: P3; spoiler?: P3[]; /** Tops of the front wings are painted from above, for bodies whose bonnet edge runs along them. */ wings?: boolean; /** Separate three-dimensional parts, and those that light up with the lamps. */ parts?: () => { parts: THREE.Object3D[]; glow: THREE.MeshStandardMaterial[] };
+  paint: (sheet: Sheet, rows: Row[]) => void; rim: 'ten' | 'tenDark' | 'blade' | 'seven' | 'twin' | 'split' | 'loop' | 'star' | 'forge'; handles: { x: number; y: number; z: number }[]; mirror: P3; trim: 'paint' | 'black'; pipes: number; /** Exhaust on the right only. */ onePipe?: boolean; fin: P3; spoiler?: P3[]; /** Built in depth: see-through glass over a cabin, a lining inside the shell, deep lacquer, brakes and a ground shadow. */ detail?: boolean; /** Tops of the front wings are painted from above, for bodies whose bonnet edge runs along them. */ wings?: boolean; /** Separate three-dimensional parts, and those that light up with the lamps. */ parts?: () => { parts: THREE.Object3D[]; glow: THREE.MeshStandardMaterial[]; /** Lit with the brake lamps. */ stop?: THREE.MeshStandardMaterial[] };
 }
 
 /** Smooth curve through points, spaced by distance so that uneven spacing never bulges. */
@@ -39,8 +39,8 @@ const place = (view: View, [x, y, z]: P3): [number, number] => view === 'side' ?
 type Ctx = CanvasRenderingContext2D;
 /** Paint, lamp glow and gloss for one body. Outlines are smooth; a third value of 1 marks a sharp corner. */
 export class Sheet {
-  readonly g: Ctx; readonly e: Ctx; readonly gloss: Ctx;
-  constructor(readonly rows: Row[], readonly hex: string) { const make = (c: string) => { const k = document.createElement('canvas'); k.width = k.height = SIZE; const g = k.getContext('2d')!; g.fillStyle = c; g.fillRect(0, 0, SIZE, SIZE); return g; }; this.g = make(hex); this.e = make('#000'); this.gloss = make('#ff4c50'); }
+  readonly g: Ctx; readonly e: Ctx; readonly gloss: Ctx; /** Where the skin is glass, when the windows are real openings. */ readonly mask: Ctx;
+  constructor(readonly rows: Row[], readonly hex: string, readonly open = false) { const make = (c: string) => { const k = document.createElement('canvas'); k.width = k.height = SIZE; const g = k.getContext('2d')!; g.fillStyle = c; g.fillRect(0, 0, SIZE, SIZE); return g; }; this.g = make(hex); this.e = make('#000'); this.gloss = make('#ff4c50'); this.mask = make('#000'); }
   path(c: Ctx, pts: number[][], closed: boolean) {
     const n = pts.length; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
     for (let i = 0; i < (closed ? n : n - 1); i++) { const at = (j: number) => closed ? pts[(j + n) % n] : pts[Math.min(n - 1, Math.max(0, j))], p = at(i), q = at(i + 1), o = p[2] ? p : at(i - 1), r = q[2] ? q : at(i + 2); c.bezierCurveTo(p[0] + (q[0] - o[0]) / 6, p[1] + (q[1] - o[1]) / 6, q[0] - (r[0] - p[0]) / 6, q[1] - (r[1] - p[1]) / 6, q[0], q[1]); }
@@ -52,7 +52,11 @@ export class Sheet {
   fill = (c: Ctx, view: View, p: number[][], style: string, line?: [string, number]) => { this.path(c, this.pts(view, p), true); c.fillStyle = style; c.fill(); if (line) { c.strokeStyle = line[0]; c.lineWidth = line[1]; c.stroke(); } };
   stroke = (view: View, p: number[][], style: string, w: number, c = this.g) => { this.path(c, this.pts(view, p), false); c.strokeStyle = style; c.lineWidth = w; c.lineCap = 'round'; c.stroke(); };
   /** Window glass: dark and very glossy. */
-  glass = (view: View, p: number[][], line?: [string, number]) => { this.fill(this.g, view, p, '#07090c', line); this.fill(this.gloss, view, p, '#381400'); };
+  glass = (view: View, p: number[][], line?: [string, number]) => {
+    if (!this.open) { this.fill(this.g, view, p, '#07090c', line); this.fill(this.gloss, view, p, '#381400'); return; }
+    // A real opening: the pane is cut out of the paint, keeping its frame, and marked on the glass sheet instead.
+    const g = this.g; g.globalCompositeOperation = 'destination-out'; this.fill(g, view, p, '#000'); g.globalCompositeOperation = 'source-over'; if (line) { this.path(g, this.pts(view, p), true); g.strokeStyle = line[0]; g.lineWidth = line[1]; g.stroke(); } this.fill(this.mask, view, p, '#fff');
+  };
   /** The same outline on the surface itself, drawn into every view it can be seen from. */
   wrap = (c: Ctx, uv: number[][], style: string, views: View[], line?: [string, number], open = false) => { for (const view of views) for (const s of view === 'side' ? [1] : [1, -1]) { this.path(c, uv.map(([u, v, k]) => { const p = surface(this.rows, u, v); return [...place(view, [p[0], p[1], p[2] * s]), k ?? 0]; }), !open); if (style) { c.fillStyle = style; c.fill(); } if (line) { c.lineJoin = c.lineCap = 'round'; c.strokeStyle = line[0]; c.lineWidth = line[1]; c.stroke(); } } };
   /** Unpainted black plastic: dull, without lacquer. */
@@ -85,6 +89,8 @@ function skin(d: Design) {
 }
 
 const std = (color: string, roughness: number, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
+/** Deep paint: metal flake that glows in the body colour, under a full mirror-smooth lacquer. Painted from the outside only. */
+const DEEP = { side: THREE.FrontSide, roughness: 1.2, metalness: 2.75, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.65 };
 /** Wheel and tyre at the size printed on the sidewall. */
 export function wheel(t: CarSpec['tyre'], rim: Design['rim'], side: number) {
   const R = tyreRadius(t), r = (t.r * 25.4) / 2000, h = t.w / 2000, g = new THREE.Group(), lathe = (pts: number[][], m: THREE.MeshStandardMaterial) => { const k = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 56).rotateX(Math.PI / 2), m); k.castShadow = k.receiveShadow = true; g.add(k); }, two = { side: THREE.DoubleSide };
@@ -103,15 +109,19 @@ export function wheel(t: CarSpec['tyre'], rim: Design['rim'], side: number) {
   lathe([[0, h * 0.94], [0.026, h * 0.93], [0.034, h * 0.85], [0.048, h * 0.78], [0.052, h * 0.56]], rimM); lathe([[0, h * 0.955], [0.022, h * 0.945]], std('#17191b', 0.4)); if (side < 0) g.rotation.x = Math.PI; return g;
 }
 
-export interface Built { body: THREE.Object3D[]; wheels: { x: number; y: number; z: number; mesh: THREE.Object3D }[]; lamp: THREE.MeshStandardMaterial; brake: THREE.MeshStandardMaterial; glow: THREE.MeshStandardMaterial[] }
-const sheets = new Map<string, { map: THREE.Texture; glow: THREE.Texture; gloss: THREE.Texture }>();
+export interface Built { body: THREE.Object3D[]; wheels: { x: number; y: number; z: number; mesh: THREE.Object3D }[]; lamp: THREE.MeshStandardMaterial; brake: THREE.MeshStandardMaterial; glow: THREE.MeshStandardMaterial[]; stop: THREE.MeshStandardMaterial[] }
+const sheets = new Map<string, { map: THREE.Texture; glow: THREE.Texture; gloss: THREE.Texture; mask: THREE.Texture }>();
 export function buildBody(d: Design, s: CarSpec): Built {
   const R = tyreRadius(s.tyre), AX = s.wb / 2, hub = R + 0.01, key = d.key + s.paint.hex; let t = sheets.get(key);
-  if (!t) { const k = new Sheet(d.rows, s.paint.hex); d.paint(k, d.rows); k.arches(AX, hub, d.arch); const tex = (c: Ctx, color: boolean) => { const q = new THREE.CanvasTexture(c.canvas); if (color) q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 8; return q; }; t = { map: tex(k.g, true), glow: tex(k.e, true), gloss: tex(k.gloss, false) }; sheets.set(key, t); }
+  if (!t) { const k = new Sheet(d.rows, s.paint.hex, d.detail); d.paint(k, d.rows); k.arches(AX, hub, d.arch); const tex = (c: Ctx, color: boolean) => { const q = new THREE.CanvasTexture(c.canvas); if (color) q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 8; return q; }; t = { map: tex(k.g, true), glow: tex(k.e, true), gloss: tex(k.gloss, false), mask: tex(k.mask, false) }; sheets.set(key, t); }
   // Gloss sheet: red is lacquer, green is roughness, blue is metal flake.
-  const out: THREE.Object3D[] = [], coat = (more = {}) => new THREE.MeshPhysicalMaterial({ map: t.map, roughnessMap: t.gloss, metalnessMap: t.gloss, clearcoatMap: t.gloss, alphaTest: 0.5, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, roughness: 0.85, metalness: s.paint.metal * 2.6, clearcoat: 0.42, clearcoatRoughness: 0.04, ...more });
+  const out: THREE.Object3D[] = [], coat = (more = {}) => new THREE.MeshPhysicalMaterial({ map: t.map, roughnessMap: t.gloss, metalnessMap: t.gloss, clearcoatMap: t.gloss, alphaTest: 0.5, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, roughness: 0.85, metalness: s.paint.metal * 2.6, clearcoat: 0.42, clearcoatRoughness: 0.04, ...(d.detail ? DEEP : {}), ...more });
   const lamp = coat({ emissiveMap: t.glow, emissive: '#fff4d8', emissiveIntensity: 0.9 }), brake = coat({ emissiveMap: t.glow, emissive: '#ff1a12', emissiveIntensity: 0.25 });
-  const shell = new THREE.Mesh(skin(d), [lamp, coat(), brake]); shell.castShadow = shell.receiveShadow = true; out.push(shell);
+  const hull = skin(d), shell = new THREE.Mesh(hull, [lamp, coat(), brake]); shell.castShadow = shell.receiveShadow = true; out.push(shell);
+  if (d.detail) { // dark lining inside the shell, then the glass itself: a smoked tint that still mirrors the sky
+    out.push(new THREE.Mesh(hull, std('#0b0b0c', 0.9, 0, { map: t.map, alphaTest: 0.5, side: THREE.BackSide })));
+    const pane = new THREE.Mesh(hull, new THREE.MeshPhysicalMaterial({ color: '#0c1416', roughness: 0.03, metalness: 0, alphaMap: t.mask, alphaTest: 0.3, transparent: true, opacity: 0.6, depthWrite: false, envMapIntensity: 1.7, specularIntensity: 1 })); pane.renderOrder = 3; out.push(pane);
+  }
   const add = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => { const k = new THREE.Mesh(g, m); k.position.set(x, y, z); k.castShadow = true; out.push(k); return k; };
   const dark = std('#0c0d0e', 0.95), paint = new THREE.MeshPhysicalMaterial({ color: s.paint.hex, roughness: 0.28, metalness: s.paint.metal * 0.8, clearcoat: 0.42, clearcoatRoughness: 0.04 }), gloss = new THREE.MeshPhysicalMaterial({ color: '#0b0c0d', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 }), trim = d.trim === 'paint' ? paint : gloss;
   // Floor and wheel wells stop daylight showing through.
@@ -126,8 +136,10 @@ export function buildBody(d: Design, s: CarSpec): Built {
     for (const q of d.handles) add(new THREE.CapsuleGeometry(0.0145, 0.17, 6, 14).rotateZ(Math.PI / 2 - 0.03), trim, q.x, q.y, z * q.z).scale.z = 0.9;
     if (d.pipes && !(d.onePipe && z < 0)) { add(new THREE.CylinderGeometry(0.041, 0.041, 0.16, 24, 1, true).rotateZ(Math.PI / 2), std('#c4c9cc', 0.2, 0.85, { side: THREE.DoubleSide }), d.tailX + 0.19, 0.262, z * d.pipes); add(new THREE.CircleGeometry(0.039, 20).rotateY(-Math.PI / 2), dark, d.tailX + 0.15, 0.262, z * d.pipes); }
   }
-  add(new THREE.ConeGeometry(0.055, 0.075, 4, 1).scale(1.5, 1, 0.32), trim, ...d.fin).rotation.z = 0.35;
+  if (d.detail) { // a swept aerial fin in place of the plain spike
+    const g = new THREE.SphereGeometry(1, 20, 12).scale(0.085, 0.052, 0.022), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) - Math.max(0, p.getY(i)) * 0.9); g.computeVertexNormals(); add(g, trim, d.fin[0], d.fin[1] - 0.036, 0);
+  } else add(new THREE.ConeGeometry(0.055, 0.075, 4, 1).scale(1.5, 1, 0.32), trim, ...d.fin).rotation.z = 0.35;
   if (d.spoiler) { const c = new THREE.CatmullRomCurve3(d.spoiler.map((p) => new THREE.Vector3(...p))); const g = new THREE.TubeGeometry(c, 60, 0.02, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = 1 - Math.min(1, Math.max(0, (Math.abs(p.getZ(i)) - 0.4) / 0.13)); p.setX(i, p.getX(i) + (p.getY(i) > d.spoiler[Math.floor(d.spoiler.length / 2)][1] ? -0.028 * q : 0.02)); } g.computeVertexNormals(); add(g, gloss); }
   const more = d.parts?.(); if (more) out.push(...more.parts);
-  return { glow: more?.glow ?? [], body: out, wheels: [[AX, -1], [AX, 1], [-AX, -1], [-AX, 1]].map(([x, z]) => ({ x, y: R, z: (z * s.track[x > 0 ? 0 : 1]) / 2, mesh: wheel(x < 0 && s.rear ? s.rear : s.tyre, d.rim, z) })), lamp, brake };
+  return { glow: more?.glow ?? [], stop: more?.stop ?? [], body: out, wheels: [[AX, -1], [AX, 1], [-AX, -1], [-AX, 1]].map(([x, z]) => ({ x, y: R, z: (z * s.track[x > 0 ? 0 : 1]) / 2, mesh: wheel(x < 0 && s.rear ? s.rear : s.tyre, d.rim, z) })), lamp, brake };
 }

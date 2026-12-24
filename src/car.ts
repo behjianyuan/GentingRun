@@ -15,9 +15,11 @@ export const IDLE = 800;
 const PEDAL = 0.55;
 /** How fast the front wheels can be turned, in radians a second. Quick, so the car answers the driver at once. */
 const RACK = 4.5;
+/** Chassis figures every car shares unless its own spec says otherwise. */
+const BASE = { mu: MU, stiff: 13, front: 0.58, yaw: 1.12, rack: RACK, sens: 0 };
 /** Full lock follows from the published turning radius, measured at the outer front wheel. */
 const fullLock = (c: CarSpec) => Math.atan(c.wb / (Math.sqrt(c.turn ** 2 - c.wb ** 2) - c.track[0] / 2));
-const maxLock = (c: CarSpec, v: number) => Math.min(fullLock(c), Math.atan((c.wb * MU * G * 1.05) / Math.max(1, v * v)) + 0.05);
+const maxLock = (c: CarSpec, v: number) => Math.min(fullLock(c), Math.atan((c.wb * (c.chassis?.mu ?? MU) * G * 1.05) / Math.max(1, v * v)) + 0.05);
 
 /** Dynamic bicycle model: tyre slip, weight transfer, hill gravity and an automatic gearbox. */
 export class Car {
@@ -27,11 +29,15 @@ export class Car {
   /** Distance of a closed toll barrier, if there is one ahead. */
   gate: number | null = null;
   private shift = 0; private sinceShift = 9;
+  /** What the gearbox believes the driver wants: it follows the pedal up at once but lets go slowly, so a lift for a bend does not send the revs down and back up again. */
+  private demand = 0;
+  /** True while the gearbox is between gears and the engine is not pulling. */
+  get shifting() { return this.shift > 0; }
   /** Top speed in m/s: the published figure, or where power meets drag if none is published. */
   /** Loaded tyres roll slightly smaller than their printed size. */
-  readonly rw: number; readonly vmax: number; private cda = CDA;
+  readonly rw: number; readonly vmax: number; private cda = CDA; private ch = BASE;
   constructor(public path: Path, readonly spec: CarSpec = CARS[0], readonly net?: Network) {
-    this.rw = tyreRadius(spec.tyre) * 0.97;
+    this.rw = tyreRadius(spec.tyre) * 0.97; this.ch = { ...BASE, ...spec.chassis };
     let v = 20; while (v < 62 && spec.hp * 745.7 * spec.eff > (0.5 * 1.2 * CDA * v * v + 0.013 * spec.kg * G) * v) v += 0.1;
     // Published top speeds imply how slippery the car is: trim drag where the default would fall short.
     if (spec.top) { const t = spec.top / 3.6; this.cda = Math.min(CDA, ((spec.hp * 745.7 * spec.eff * 0.93) / t - 0.013 * spec.kg * G) / (0.6 * t * t)); }
@@ -46,7 +52,7 @@ export class Car {
     lat ??= -1.8 * dir;
     const pl = this.path.plaza; if (pl && s > pl.from - 25 && s < pl.to + 5) lat = this.path.laneCentre(lat);
     const p = this.path.at(s);
-    Object.assign(this, { s, lat, psi: dir > 0 ? p.psi : p.psi + Math.PI, x: p.x - Math.sin(p.psi) * lat, z: p.z + Math.cos(p.psi) * lat, y: p.y, grade: p.grade, vx: 0, vy: 0, r: 0, steer: 0, ax: 0, ay: 0, gear: 1, rpm: IDLE, reverse: false, slip: 0, impact: 0 });
+    Object.assign(this, { s, lat, psi: dir > 0 ? p.psi : p.psi + Math.PI, x: p.x - Math.sin(p.psi) * lat, z: p.z + Math.cos(p.psi) * lat, y: p.y, grade: p.grade, vx: 0, vy: 0, r: 0, steer: 0, ax: 0, ay: 0, gear: 1, rpm: IDLE, reverse: false, slip: 0, impact: 0, demand: 0 });
   }
   get kmh() { return Math.abs(this.vx) * 3.6; }
 
@@ -57,30 +63,37 @@ export class Car {
   }
 
   /** Updates rpm and gear; returns the overall ratio from engine to wheels. */
-  private gearbox(dt: number, th: number) {
-    const c = this.spec, wheel = (Math.abs(this.vx) / this.rw) * 9.549; this.sinceShift += dt; this.shift = Math.max(0, this.shift - dt);
+  private gearbox(dt: number, th: number, br: number) {
+    const c = this.spec, wheel = (Math.abs(this.vx) / this.rw) * 9.549, pedal = th; this.sinceShift += dt; this.shift = Math.max(0, this.shift - dt);
+    // A geared box holds its gear under braking, lets go very slowly when coasting, and forgets once the car has all but stopped.
+    const fall = c.box === 'cvt' || c.box === 'ev' ? 1 : br > 0.05 ? 0 : pedal < 0.05 ? 0.08 : 0.28;
+    th = this.demand = Math.abs(this.vx) < 2 ? pedal : Math.max(pedal, this.demand - dt * fall);
     if (this.reverse) { this.gear = 1; this.rpm += (clamp(wheel * 13, IDLE, 3500) - this.rpm) * Math.min(1, dt * 8); return 13; }
     if (c.box === 'ev') { // motor drives the wheels directly; the engine note follows demand
-      this.gear = 1; const want = th < 0.05 ? IDLE : 1300 + th * 2700 + Math.abs(this.vx) * 32; this.rpm += (Math.min(want, c.redline) - this.rpm) * Math.min(1, dt * 2.2); return c.final;
+      this.gear = 1; const want = pedal < 0.05 && th < 0.3 ? IDLE : 1300 + th * 2700 + Math.abs(this.vx) * 32; this.rpm += (Math.min(want, c.redline) - this.rpm) * Math.min(1, dt * 2.2); return c.final;
     }
     if (c.box === 'cvt') { // hold the engine where it makes the power being asked for
       this.gear = 1; const want = 1250 + th ** 1.3 * (c.hpRpm - 1250) * clamp(0.72 + Math.abs(this.vx) / 70, 0, 1);
-      const ratio = clamp(want / Math.max(wheel * c.final, 1), c.gears[1], c.gears[0]), target = Math.max(wheel * ratio * c.final, IDLE + th * 1500);
+      const ratio = clamp(want / Math.max(wheel * c.final, 1), c.gears[1], c.gears[0]), target = Math.max(wheel * ratio * c.final, IDLE + pedal * 1500);
       this.rpm += (Math.min(target, c.redline) - this.rpm) * Math.min(1, dt * 5); return ratio * c.final;
     }
     const g = c.gears, n = this.gear, now = wheel * g[n - 1] * c.final;
-    this.rpm += (clamp(now, IDLE + th * 1500 * clamp(1 - now / 3200, 0, 1), c.redline + 50) - this.rpm) * Math.min(1, dt * 14);
+    this.rpm += (clamp(now, IDLE + pedal * 1500 * clamp(1 - now / 3200, 0, 1), c.redline + 50) - this.rpm) * Math.min(1, dt * 14);
     if (this.sinceShift > 0.6) {
       const up = Math.min(c.redline - 250, 1900 + th * (c.redline - 2150) + Math.max(0, this.grade * this.dir) * 9000); // holds low gears on the climb
-      const t = c.box === 'dct' ? 0.08 : 0.2;
+      const t = c.box === 'dct' ? 0.08 : 0.2, down = Math.min(up, 1900 + pedal * (c.redline - 2150)) * 0.86; // going down a gear answers the pedal itself
       if (n < g.length && now > up) { this.gear++; this.sinceShift = 0; this.shift = t; }
-      else if (n > 1 && ((now * g[n - 2]) / g[n - 1] < up * 0.86 || now < 1200)) { this.gear--; this.sinceShift = 0; this.shift = t; }
+      else if (n > 1 && ((now * g[n - 2]) / g[n - 1] < down || now < 1200)) {
+        // Kickdown: with the pedal floored the box thinks for a moment, then goes straight to the lowest gear that will take the revs.
+        let to = n - 1; if (c.kickdown && pedal > 0.85) while (to > 1 && wheel * g[to - 2] * c.final < down) to--;
+        this.shift = n - to > 1 ? c.kickdown! : t; this.gear = to; this.sinceShift = 0;
+      }
     }
     return g[this.gear - 1] * c.final;
   }
 
   private step(dt: number, c: Controls) {
-    const { kg: M, wb: L, eff, rwd } = this.spec, A = L * (rwd ? 0.5 : 0.42), B = L - A, IZ = M * 1.12;
+    const { kg: M, wb: L, eff, rwd } = this.spec, { mu: MU, stiff, sens, rack } = this.ch, A = L * (rwd ? 0.5 : 1 - this.ch.front), B = L - A, IZ = M * this.ch.yaw;
     let th = clamp(c.throttle, 0, 1), br = clamp(c.brake, 0, 1);
     if (br > 0.1 && th < 0.1 && this.vx < 0.4) this.reverse = true;
     if (th > 0.1 && this.vx > -0.4) this.reverse = false;
@@ -89,9 +102,9 @@ export class Car {
 
     // Steering: road wheels move at a finite rate and full lock is only available slowly.
     const v = Math.abs(this.vx), lock = maxLock(this.spec, v);
-    this.steer += clamp(c.steer * lock - this.steer, -RACK * dt, RACK * dt);
+    this.steer += clamp(c.steer * lock - this.steer, -rack * dt, rack * dt);
 
-    const ratio = this.gearbox(dt, th), cosG = 1 / Math.hypot(1, this.grade), sinG = this.grade * cosG;
+    const ratio = this.gearbox(dt, th, br), cosG = 1 / Math.hypot(1, this.grade), sinG = this.grade * cosG;
     const along = Math.cos(angDiff(this.psi, this.path.at(this.s).psi));
     const W = M * G * cosG, shiftW = (M * (this.ax + G * sinG * along) * H) / L;
     const Fzf = Math.max(800, (W * B) / L - shiftW), Fzr = Math.max(800, (W * A) / L + shiftW);
@@ -111,7 +124,8 @@ export class Car {
     if (v > 0.5) {
       const d = this.vx >= 0 ? 1 : -1;
       af = Math.atan2(this.vy + A * this.r, v) - this.steer * d; ar = Math.atan2(this.vy - B * this.r, v);
-      const tyre = (al: number, Fz: number, Fx: number) => -Math.sqrt(Math.max(0.08, 1 - (Fx / (Fz * MU)) ** 2)) * Fz * MU * Math.sin(1.35 * Math.atan(13 * al));
+      // A tyre carrying more than its even share of the car grips a little less for its load.
+      const tyre = (al: number, Fz: number, Fx: number) => -Math.sqrt(Math.max(0.08, 1 - (Fx / (Fz * MU)) ** 2)) * Fz * MU * (1 - sens * (Fz / (W / 2) - 1)) * Math.sin(1.35 * Math.atan(stiff * al));
       Fyf = tyre(af, Fzf, Fxf); Fyr = tyre(ar, Fzr, Fxr) * (rwd ? 1.12 : 1.06);
     }
     this.slip = v > 3 ? clamp((Math.max(Math.abs(af), Math.abs(ar)) - 0.075) * 7, 0, 1) : 0;

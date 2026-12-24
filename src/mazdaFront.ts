@@ -30,7 +30,7 @@ function find(rows: Row[], z: number, y: number): [number, number] {
 }
 const V = (p: P3) => new THREE.Vector3(...p);
 /** Point and outward normal, on the side given by the sign. */
-function frame(rows: Row[], u: number, v: number, side: number) { const p = V(surface(rows, u, v)), n = V(surface(rows, u + 0.03, v)).sub(V(surface(rows, u - 0.03, v))).cross(V(surface(rows, u, v + 0.03)).sub(V(surface(rows, u, Math.max(0, v - 0.03))))).normalize(); if (n.x < 0) n.negate(); p.z *= side; n.z *= side; return { p, n }; }
+function frame(rows: Row[], u: number, v: number, side: number, inside?: P3) { const p = V(surface(rows, u, v)), n = V(surface(rows, u + 0.03, v)).sub(V(surface(rows, u - 0.03, v))).cross(V(surface(rows, u, v + 0.03)).sub(V(surface(rows, u, Math.max(0, v - 0.03))))).normalize(); if (inside ? n.dot(p.clone().sub(V(inside))) < 0 : n.x < 0) n.negate(); p.z *= side; n.z *= side; return { p, n }; }
 const seen = (rows: Row[], [z, y]: number[]) => { const [u, v] = find(rows, z, y); return frame(rows, u, v, z < 0 ? -1 : 1); };
 
 /** Cuts the openings out of the painted skin. */
@@ -48,8 +48,8 @@ function strip(path: { p: THREE.Vector3; n: THREE.Vector3 }[], profile: number[]
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return new THREE.Mesh(g, m);
 }
 /** A piece of the body surface moved in or out, with its picture projected flat onto it. */
-function patch(rows: Row[], [u0, u1, v0, v1]: number[], side: number, out: number, m: THREE.Material, uv: (p: THREE.Vector3) => [number, number], nu = 26, nv = 26) {
-  const pos: number[] = [], tex: number[] = [], ix: number[] = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const { p, n } = frame(rows, u0 + ((u1 - u0) * i) / nu, v0 + ((v1 - v0) * j) / nv, side); tex.push(...uv(p)); p.addScaledVector(n, out); pos.push(p.x, p.y, p.z); }
+function patch(rows: Row[], [u0, u1, v0, v1]: number[], side: number, out: number, m: THREE.Material, uv: (p: THREE.Vector3, u: number, v: number) => [number, number], nu = 26, nv = 26, inside?: P3) {
+  const pos: number[] = [], tex: number[] = [], ix: number[] = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = u0 + ((u1 - u0) * i) / nu, v = v0 + ((v1 - v0) * j) / nv, { p, n } = frame(rows, u, v, side, inside); tex.push(...uv(p, u, v)); p.addScaledVector(n, out); pos.push(p.x, p.y, p.z); }
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(tex, 2)); g.setIndex(ix); g.computeVertexNormals(); return new THREE.Mesh(g, m);
 }
@@ -117,4 +117,33 @@ export function mazdaFront(rows: Row[], body: Body) {
     add(strip(sample([[0.53, 0.665], [0.59, 0.677], [0.655, 0.7], [0.725, 0.736], [0.808, 0.779]], false, 12).map(([z, y]) => seen(rows, [z * s, y])), [[-0.0035, -0.004], [0, 0.0025], [0.0035, -0.001]], () => 1, gloss));
   }
   return { parts: out, glow: [glow, beam] };
+}
+
+/**
+ * Tail lamps as real parts: an opening in the skin, a ribbed red bowl set back inside it, two rings of light standing
+ * proud of the bowl, a line of light under the top edge and a smoked cover. The outline is [row, line] on the body surface.
+ */
+const TAIL = [[18.12, 0.62, 1], [17.95, 1.2], [17.5, 1.88], [16.6, 2.24], [15.5, 2.34, 1], [16.7, 2.5], [17.8, 2.34], [18.42, 1.9], [18.66, 1.25], [18.52, 0.7, 1]], RINGS = [[18.4, 1.0], [18.16, 1.55]], SPAN = [15.3, 18.9, 0.45, 2.7], CORE: P3 = [-1.3, 0.7, 0];
+const tailLine = () => sample(TAIL, true, 8);
+export function tailOpenings(k: Sheet) { const line = tailLine().map(([u, v]) => [u, v, 1]), g = k.g, views = ['rear', 'side'] as ('rear' | 'side')[]; g.globalCompositeOperation = 'destination-out'; k.wrap(g, line, '#000', views); g.globalCompositeOperation = 'source-over'; k.wrap(g, line, '', views, ['#070203', 5]); }
+const TW = 1024, TH = 512, onArt = (u: number, v: number): [number, number] => [((v - SPAN[2]) / (SPAN[3] - SPAN[2])) * TW, ((u - SPAN[0]) / (SPAN[1] - SPAN[0])) * TH];
+const tailArt = (kind: 'bowl' | 'glow' | 'mask') => once('tail-' + kind, () => { const t = canvas(TW, TH, (g) => {
+  const trace = (pts: number[][]) => { g.beginPath(); pts.forEach(([u, v], i) => { const [x, y] = onArt(u, v); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); }, edge = sample(TAIL.slice(0, 5).map(([u, v]) => [u + 0.11, v + 0.03]), false, 10);
+  g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH); if (kind === 'mask') { trace(tailLine()); g.fillStyle = '#fff'; g.fill(); return; }
+  if (kind === 'bowl') { g.fillStyle = '#35060a'; g.fillRect(0, 0, TW, TH); for (let y = 0; y < TH; y += 7) { g.fillStyle = y % 14 ? '#a3141d' : '#2a0508'; g.fillRect(0, y, TW, 3); } }
+  trace(edge); g.lineCap = 'round'; g.lineWidth = 11; g.strokeStyle = kind === 'bowl' ? '#ff4038' : '#fff'; g.stroke();
+}); if (kind !== 'bowl') t.colorSpace = THREE.NoColorSpace; return t; });
+
+export function mazdaTail(rows: Row[]) {
+  const out: THREE.Object3D[] = [], uv = (_: THREE.Vector3, u: number, v: number): [number, number] => { const [x, y] = onArt(u, v); return [x / TW, 1 - y / TH]; };
+  const red = { emissive: '#ff1a12', emissiveIntensity: 0.4 }, bowl = std('#ffffff', 0.3, 0.3, { map: tailArt('bowl'), emissiveMap: tailArt('glow'), ...red }), ring = std('#8f0c10', 0.4, 0, red), gloss = new THREE.MeshPhysicalMaterial({ color: '#0a0405', roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide });
+  const cover = new THREE.MeshPhysicalMaterial({ color: '#3d0509', transparent: true, opacity: 0.3, alphaMap: tailArt('mask'), alphaTest: 0.15, roughness: 0.08, specularIntensity: 0.6, envMapIntensity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+  for (const s of [1, -1]) {
+    out.push(patch(rows, SPAN, s, -0.026, bowl, uv, 30, 30, CORE)); const lens = patch(rows, SPAN, s, 0.0006, cover, uv, 30, 30, CORE); lens.renderOrder = 2; out.push(lens);
+    const rim = tailLine().map(([u, v]) => frame(rows, u, v, s, CORE)); rim.push(rim[0]); out.push(strip(rim, [[0, 0.001], [0, -0.028]], () => 1, gloss));
+    for (const [u, v] of RINGS) { const f = frame(rows, u, v, s, CORE), unit = new THREE.Group(); unit.position.copy(f.p).addScaledVector(f.n, -0.016); unit.lookAt(unit.position.clone().add(f.n));
+      const add = (g: THREE.BufferGeometry, m: THREE.Material, z = 0) => { const q = new THREE.Mesh(g, m); q.position.z = z; unit.add(q); };
+      add(new THREE.TorusGeometry(0.041, 0.0065, 10, 40), gloss, 0.004); add(new THREE.TorusGeometry(0.031, 0.006, 10, 40), ring, 0.003); add(new THREE.CircleGeometry(0.027, 32), gloss, -0.004); add(new THREE.SphereGeometry(0.013, 16, 10).scale(1, 1, 0.5), std('#5a0c12', 0.1, 0.4), -0.002); out.push(unit); }
+  }
+  return { parts: out, stop: [bowl, ring] };
 }

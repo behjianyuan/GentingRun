@@ -1,5 +1,5 @@
 import { Design, P3, ridges, Row, Sheet } from './body';
-import { mazdaFront, openings } from './mazdaFront';
+import { mazdaFront, mazdaTail, openings, tailOpenings } from './mazdaFront';
 
 /** Mazda 3 sedan and hatchback, shaped by eye from photographs. No maker badges. */
 const FRONT: Row[] = [
@@ -42,7 +42,8 @@ const HATCH: Row[] = [
 ];
 
 type Body = 'sedan' | 'hatch';
-const livery = (body: Body) => (k: Sheet) => {
+/** The 1.5L has a plain steel roof; the 2.0L has a glass sunroof. */
+const livery = (body: Body, fine = false) => (k: Sheet) => {
   const { g, e, fill, stroke, wrap, glass } = k;
   const seam = 'rgba(8,2,4,.72)', soft = 'rgba(0,0,0,.28)', chrome = '#c9cdd0', black = '#0d0e10', both = (f: (s: number) => void) => { f(1); f(-1); };
 
@@ -62,7 +63,7 @@ const livery = (body: Body) => (k: Sheet) => {
 
   // Bonnet, windscreen, roof and (sedan) rear screen from above.
   glass('top', [[1.01, 0, 1], [1.0, 0.3], [0.915, 0.592, 1], [0.5, 0.56], [0.17, 0.515, 1], [0.215, 0.25], [0.23, 0, 1]]); fill(g, 'top', [[1.05, 0, 1], [1.035, 0.3], [0.94, 0.62, 1], [0.905, 0.6, 1], [0.985, 0.3], [1.0, 0, 1]], '#0a0b0c');
-  stroke('top', [[0.16, 0.53], [-0.6, 0.505], [-1.2, 0.49]], 'rgba(0,0,0,.45)', 3); fill(g, 'top', [[0.1, 0, 1], [0.09, 0.4], [0.05, 0.43, 1], [-0.42, 0.42, 1], [-0.44, 0, 1]], '#0d1013');
+  stroke('top', [[0.16, 0.53], [-0.6, 0.505], [-1.2, 0.49]], 'rgba(0,0,0,.45)', 3); if (!fine) fill(g, 'top', [[0.1, 0, 1], [0.09, 0.4], [0.05, 0.43, 1], [-0.42, 0.42, 1], [-0.44, 0, 1]], '#0d1013');
   if (body === 'sedan') { glass('top', [[-1.2, 0, 1], [-1.185, 0.3], [-1.15, 0.475, 1], [-1.5, 0.49], [-1.8, 0.5, 1], [-1.86, 0.25], [-1.875, 0, 1]]); stroke('top', [[-1.9, 0], [-1.88, 0.3], [-1.83, 0.515], [-2.25, 0.5]], seam, 3); }
   // Bonnet edge: across the nose, over the lamps and back along the wings.
   const lid = [[3.42, 0], [3.44, 0.6], [3.5, 1.2], [3.72, 1.72], [4.4, 1.74], [5.5, 1.66], [6.5, 1.58], [7.02, 1.42]]; wrap(g, lid, '', ['nose', 'top', 'side'], [seam, 3], true); wrap(g, lid.map(([u, v]) => [u + 0.05, v - 0.04]), '', ['nose', 'top', 'side'], ['rgba(255,255,255,.10)', 3], true);
@@ -77,9 +78,12 @@ const livery = (body: Body) => (k: Sheet) => {
   if (body === 'hatch') { glass('rear', [[-0.44, 1.185, 1], [0, 1.2], [0.44, 1.185, 1], [0.475, 1.05], [0.46, 0.985, 1], [0, 0.965], [-0.46, 0.985, 1], [-0.475, 1.05]]); stroke('rear', [[-0.56, 1.13], [-0.6, 0.95], [-0.56, 0.72], [-0.44, 0.655], [0, 0.645], [0.44, 0.655], [0.56, 0.72], [0.6, 0.95], [0.56, 1.13]], seam, 3); }
   else stroke('rear', [[-0.545, 1.03], [-0.572, 0.86], [-0.555, 0.69], [-0.5, 0.66], [0, 0.65], [0.5, 0.66], [0.555, 0.69], [0.572, 0.86], [0.545, 1.03]], seam, 3);
   const tail = body === 'sedan' ? [[18.12, 0.62, 1], [17.95, 1.2], [17.5, 1.88], [16.6, 2.24], [15.5, 2.34, 1], [16.7, 2.5], [17.8, 2.34], [18.42, 1.9], [18.66, 1.25], [18.52, 0.7, 1]] : [[17.42, 0.8, 1], [17.3, 1.4], [16.85, 2.0], [16.0, 2.42, 1], [17.0, 2.4], [17.7, 2.05], [18.02, 1.4], [18.06, 0.86, 1]];
+  if (fine) tailOpenings(k); else {
   wrap(g, tail, '#2e0508', ['rear', 'side'], ['#080304', 4]); const top = tail.length / 2, inner = tail.map(([u, v, c], i) => [u + (i < top ? 0.1 : -0.12), v + (i === 0 || i === tail.length - 1 ? 0.09 : i === top - 1 ? -0.05 : 0), c ?? 0]); wrap(e, inner, '#3c3c3c', ['rear', 'side']); wrap(g, inner, '#7c0d15', ['rear', 'side']);
-  wrap(g, inner.slice(0, top).map(([u, v]) => [u + 0.05, v]), '', ['rear', 'side'], ['#c4242c', 5], true); stroke('rear', [[0.572, 0.93], [0.572, 0.78]], '#120304', 4); stroke('rear', [[-0.572, 0.93], [-0.572, 0.78]], '#120304', 4);
+  wrap(g, inner.slice(0, top).map(([u, v]) => [u + 0.05, v]), '', ['rear', 'side'], ['#c4242c', 5], true);
   for (const [v, u] of body === 'sedan' ? [[1.0, 18.4], [1.55, 18.16]] : [[1.0, 17.72], [1.6, 17.45]]) for (const [x, y] of k.dots('rear', u, v)) { for (const [r, c] of [[18, '#140304'], [15, '#e2353a'], [11, '#1b1012'], [6, '#5d4a4c']] as const) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } e.lineWidth = 5; e.strokeStyle = '#fff'; e.beginPath(); e.arc(x, y, 13, 0, 7); e.stroke(); }
+  }
+  for (const z of [0.572, -0.572]) stroke('rear', [[z, 0.93], [z, 0.78]], '#120304', 4);
   fill(g, 'rear', [[-0.33, 0.572 + dy, 1], [0.33, 0.572 + dy, 1], [0.39, 0.43 + dy], [0.36, 0.408 + dy], [-0.36, 0.408 + dy], [-0.39, 0.43 + dy]], 'rgba(255,255,255,.10)', [soft, 3]); fill(g, 'rear', [[-0.26, 0.545 + dy, 1], [0.26, 0.545 + dy, 1], [0.26, 0.435 + dy, 1], [-0.26, 0.435 + dy, 1]], '#15171a', ['#3a3f43', 2]);
   fill(g, 'rear', [[-0.95, 0.31, 1], [-0.45, 0.325], [0.45, 0.325], [0.95, 0.31, 1], [0.95, 0.1, 1], [-0.95, 0.1, 1]], black); both((s) => fill(g, 'rear', [[0.555 * s, 0.4, 1], [0.765 * s, 0.408, 1], [0.765 * s, 0.375, 1], [0.575 * s, 0.366, 1]], '#c2161c', ['#3a0507', 2])); stroke('rear', [[-0.8, 0.6], [-0.6, 0.62]], soft, 2); stroke('rear', [[0.8, 0.6], [0.6, 0.62]], soft, 2);
 };
@@ -88,8 +92,21 @@ const rows: Record<Body, Row[]> = { sedan: [...FRONT, ...SEDAN], hatch: [...FRON
 const step = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const bonnet = (p: P3, u: number) => { if (u < 3.05 || u > 7) return; const t = Math.abs(p[2]) - (0.4 + (2.15 - p[0]) * 0.165), w = t < 0 ? 0.05 : 0.13; p[1] += 0.015 * Math.exp(-((t / w) ** 2)) * step(3.05, 3.7, u) * (1 - step(6, 7, u)); };
 for (const r of Object.values(rows)) ridges.set(r, bonnet);
+/**
+ * The detailed sedan has its flanks shaped as well: a swell along the shoulder, a hollow through the doors that turns the
+ * reflection into an S, sills tucked under, lips round the wheel arches and a haunch over the back wheel.
+ */
+const bump = (t: number) => Math.exp(-t * t), AXLE = 1.3625, shaped: Row[] = [...rows.sedan];
+ridges.set(shaped, (p, u) => {
+  bonnet(p, u); const [x, y, z] = p; if (z < 0.6 || y > 1.0) return;
+  const side = step(0.6, 0.78, z) * step(-2.15, -1.8, x) * (1 - step(1.75, 2.1, x)), doors = step(-1.05, -0.7, x) * (1 - step(0.7, 1.05, x));
+  let d = 0.011 * bump((y - 0.87) / 0.08) * (0.55 + 0.45 * step(-0.6, 0.9, x)) - 0.02 * bump((y - 0.6) / 0.16) * doors - 0.04 * (1 - step(0.2, 0.4, y)) * doors + 0.014 * bump((x + AXLE) / 0.5) * bump((y - 0.8) / 0.15);
+  for (const a of [AXLE, -AXLE]) d += 0.015 * bump((Math.hypot(x - a, y - 0.33) - 0.4) / 0.055) * step(0.3, 0.42, y);
+  p[2] += d * side;
+});
 const common = { wings: true, noseX: 2.28, arch: 0.354, rim: 'ten', mirror: [0.56, 1.03, 0.965], trim: 'paint', pipes: 0.56, handles: [{ x: -0.084, y: 0.862, z: 0.853 }, { x: -1.02, y: 0.878, z: 0.862 }] } satisfies Partial<Design>;
-export const MAZDA3: Record<Body, Design> = {
+export const MAZDA3: Record<Body | 'sedan15', Design> = {
+  sedan15: { ...common, handles: [{ x: -0.084, y: 0.862, z: 0.861 }, { x: -1.02, y: 0.878, z: 0.875 }], key: 'mazda3-sedan-15', detail: true, rows: shaped, parts: () => { const f = mazdaFront(shaped, 'sedan'), t = mazdaTail(shaped); return { parts: [...f.parts, ...t.parts], glow: f.glow, stop: t.stop }; }, tail: 17, tailX: -2.38, fin: [-1.05, 1.42, 0], paint: livery('sedan', false) },
   sedan: { ...common, key: 'mazda3-sedan', rows: rows.sedan, parts: () => mazdaFront(rows.sedan, 'sedan'), tail: 17, tailX: -2.38, fin: [-1.05, 1.42, 0], paint: livery('sedan') },
   hatch: { ...common, key: 'mazda3-hatch', rim: 'tenDark', rows: rows.hatch, parts: () => mazdaFront(rows.hatch, 'hatch'), tail: 15, tailX: -2.18, fin: [-1.25, 1.42, 0], paint: livery('hatch') },
 };
