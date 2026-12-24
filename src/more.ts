@@ -105,7 +105,8 @@ const wagon = (k: Sheet, b: number, c: number, d0: number, d1: number, ax: numbe
   const day = [[7.75, 1.94, 1], [14.75, 1.94, 1], [14.8, 1.17, 1], [9.0, 1.15, 1], [8.45, 1.45]]; k.fill(k.g, 'side', sp(k, day), black, [black, 14]); k.glass('side', sp(k, [[7.75, 1.94, 1], [b - 0.07, 1.94, 1], [b - 0.07, 1.16, 1], [9.0, 1.15, 1], [8.45, 1.45]])); for (const [u0, u1] of [[b + 0.07, c], [c + 0.75, 14.75]]) k.glass('side', sp(k, [[u0, 1.94, 1], [u1, 1.94, 1], [u1, 1.17, 1], [u0, 1.17, 1]]));
   for (let i = 0; i < 6; i++) k.stroke('side', sp(k, [[c + 0.12, 1.3 + i * 0.1], [c + 0.62, 1.3 + i * 0.1]]), '#23272b', 3);
   for (const u of [d0, b, d1]) k.stroke('side', sp(k, [[u, 1.98], [u, 3], [u, u === d1 ? 3.7 : 4.6]]), seam, 3); k.stroke('side', sp(k, [[d0, 4.6], [d1 - 1.2, 4.6]]), seam, 3); k.stroke('side', sp(k, [[7.0, 2.03], [5.5, 2.06], [3.4, 2.04]]), seam, 3);
-  k.matt('side', [[ax, 0.46, 1], [-ax, 0.46, 1], [-ax, 0.1, 1], [ax, 0.1, 1]]); k.matt('side', [[ax, 0.72, 1], [3, 0.72, 1], [3, 0.1, 1], [ax, 0.1, 1]]); k.matt('side', [[-ax, 0.72, 1], [-3, 0.72, 1], [-3, 0.1, 1], [-ax, 0.1, 1]]); k.surround(ax, hub, arch + 0.1);
+  k.matt('side', [[ax, 0.46, 1], [-ax, 0.46, 1], [-ax, 0.1, 1], [ax, 0.1, 1]]); k.matt('side', [[ax, 0.72, 1], [3, 0.72, 1], [3, 0.1, 1], [ax, 0.1, 1]]); k.matt('side', [[-ax, 0.72, 1], [-3, 0.72, 1], [-3, 0.1, 1], [-ax, 0.1, 1]]);
+  for (const q of [ax, -ax]) { const r = arch, o = r + 0.13; k.matt('side', [[q - o - 0.03, 0.1, 1], [q - o, hub + r * 0.5, 1], [q - r * 0.62, hub + o, 1], [q + r * 0.62, hub + o, 1], [q + o, hub + r * 0.5, 1], [q + o + 0.03, 0.1, 1]]); } // squared-off surrounds
   k.glass('top', tp(k, [[7.12, 0, 1], [7.14, 0.6], [7.2, 1.0, 1], [8.86, 1.0, 1], [8.92, 0.5], [8.94, 0, 1]])); k.fill(k.g, 'top', tp(k, [[6.95, 0, 1], [6.97, 0.6], [7.05, 1.05, 1], [7.2, 1.0, 1], [7.14, 0.6], [7.12, 0, 1]]), '#08090a');
 };
 /** A panel or pane on the roof, in the top view: from row a to row b, out to v. */
@@ -144,7 +145,7 @@ const LOOKS: Look[] = [
     band(k, 'nose', 0.6, true); plate(k, 'nose', 0.5); k.fill(k.g, 'nose', [[-0.5, 0.42, 1], [0.5, 0.42, 1], [0.44, 0.3, 1], [-0.44, 0.3, 1]], '#9aa0a4');
     suvLamp(k, 1.16, 1.05, '#4d090d', 0); back(k, 'x70'); band(k, 'rear', 0.58, true);
   } },
-  ...['jetour-t2', 'jetour-t2-phev'].map((id): Look => ({ id, from: 'x70', clad: true, rim: 'star', parts: spareWheel, sill: 0.3, roof: 1.25, flat: 0.35, handle: [[10.2, 2.45], [12.0, 2.45]],
+  ...['jetour-t2', 'jetour-t2-phev'].map((id): Look => ({ id, from: 'x70', clad: true, rim: 'star', parts: kit, sill: 0.3, roof: 1.25, flat: 0.35, handle: [[10.2, 2.45], [12.0, 2.45]],
     // A flat bonnet behind an upright nose, a level roof at full height and a tail that drops straight down, drawn from three-quarter photographs.
     cuts: [[2.2, 0.33, 0.33], [2.26, 0.5, 0.5], [2.275, 0.8, 0.8], [2.265, 1.08, 1.09], [2.18, 1.14, 1.13], [1.85, 1.165, 1.15], [1.45, 1.185, 1.16], [1.08, 1.2, 1.165], [0.78, 1.5, 1.17], [0.52, 1.76, 1.175], [0.3, 1.795, 1.18],
       [-0.3, 1.805, 1.18], [-0.95, 1.805, 1.18], [-1.5, 1.8, 1.18], [-1.95, 1.795, 1.18], [-2.24, 1.78, 1.18], [-2.3, 1.72, 1.175], [-2.315, 1.45, 1.16], [-2.32, 1.2, 1.12], [-2.32, 0.9, 0.88], [-2.32, 0.6, 0.6], [-2.27, 0.36, 0.36]],
@@ -196,10 +197,15 @@ function mazdaFace(k: Sheet, top: number, low: number, chin: number, rear: () =>
   k.stroke('nose', [[-0.66, top - 0.04], [-0.5, low + h * 0.42], [-0.22, low + 0.02], [0, low - 0.012], [0.22, low + 0.02], [0.5, low + h * 0.42], [0.66, top - 0.04]], chrome, 7);
   headlamp(k, SLIM.map(([u, v, c]) => [u, v + 0.25, c ?? 0]), SLIM_DRL.map(([u, v]) => [u, v + 0.25]), 6); eyes(k, [[3.25, 1.85]], 9); band(k, 'nose', chin, true); plate(k, 'nose', chin - 0.13); rear();
 }
-/** The full-size spare carried on the back door. */
-function spareWheel(M: (p: P3) => P3, s: CarSpec) {
-  const [x, y] = M([-2.27, 0.98, 0]), R = tyreRadius(s.tyre) - 0.02, tyre = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.24, 40).rotateZ(Math.PI / 2), std('#141517', 0.86)), cover = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.07, R - 0.07, 0.25, 40).rotateZ(Math.PI / 2), std(s.paint.hex, 0.35, 0.3));
-  tyre.position.set(x - 0.1, y, 0); cover.position.set(x - 0.105, y, 0); tyre.castShadow = true; return [tyre, cover];
+/** What a square off-roader carries: the spare in its squarish case on the back door, roof rails and a step under the doors. */
+function kit(_: (p: P3) => P3, s: CarSpec) {
+  const dark = std('#121315', 0.8), paint = std(s.paint.hex, 0.35, 0.3), slab = (half: number, r: number, depth: number, m: THREE.Material, x: number) => {
+    const f = new THREE.Shape(), a = half - r; f.absarc(a, a, r, 0, Math.PI / 2); f.absarc(-a, a, r, Math.PI / 2, Math.PI); f.absarc(-a, -a, r, Math.PI, Math.PI * 1.5); f.absarc(a, -a, r, Math.PI * 1.5, Math.PI * 2);
+    const q = new THREE.Mesh(new THREE.ExtrudeGeometry(f, { depth, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 3 }).rotateY(-Math.PI / 2), m); q.position.set(x, 1.07, 0); q.castShadow = true; return q;
+  };
+  const out: THREE.Object3D[] = [slab(0.36, 0.13, 0.17, paint, -2.33), slab(0.2, 0.07, 0.02, dark, -2.53)], step = s.wb - 2 * (tyreRadius(s.tyre) + 0.22);
+  for (const z of [1, -1]) { out.push(box(step, 0.035, 0.17, dark, [0, 0.335, z * (s.w / 2 - 0.02)]), box(2.0, 0.03, 0.045, dark, [-0.85, 1.838, z * 0.74])); for (const x of [0.05, -0.85, -1.75]) out.push(box(0.12, 0.05, 0.04, dark, [x, 1.812, z * 0.74])); }
+  return out;
 }
 /** A tall wing on two stands. */
 function wing(M: (p: P3) => P3, s: CarSpec) {
