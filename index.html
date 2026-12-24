@@ -24,6 +24,7 @@ body:not([data-state=loading]) #loader { transform: translateY(-100%); visibilit
 <div id="hud">
   <div class="sign" id="dest"><span id="place">Gohtong Jaya</span><b><span id="km">11</span> km</b></div>
   <div id="trip"><span id="time">0:00</span><span><b id="alt">646</b> m above sea level</span></div>
+  <div id="menu"><button id="restart">Restart</button><button id="swap">Change car</button><button id="fresh">New drive</button></div>
   <p id="toll" role="status" hidden></p>
   <svg id="map" aria-hidden="true"><path id="route" /><path id="done" /><circle id="dot" r="4.5" /></svg>
   <div id="dials"><svg id="speedo" role="img"></svg><svg id="tacho" role="img"></svg></div>
@@ -52,6 +53,7 @@ body:not([data-state=loading]) #loader { transform: translateY(-100%); visibilit
 </main>
 <section id="end"><h2 id="endtitle">You made it to the top</h2><p id="result"></p><div class="starts"><button id="onward"><b>Keep driving</b><span id="onwardhint">The road loops back down</span></button><button id="again"><b>Drive again</b><span>Same start</span></button><button id="back"><b>Change start</b><span>Back to the title</span></button></div></section>
 <dialog id="garage" aria-label="Choose your car"></dialog>
+<dialog id="ask" aria-labelledby="askq"><h2 id="askq"></h2><p>Your progress in this drive will be lost.</p><div><button id="askno">No, keep driving</button><button id="askyes"></button></div></dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -62,7 +62,11 @@ async function boot() {
   const rain = new Rain(); world.scene.add(rain.root);
   const setWeather = (w: Weather) => { localStorage.setItem('weather', w); world.mist = WEATHER[w].mist; car.grip = WEATHER[w].grip; rain.root.visible = w === 'rain'; sound.rain(w === 'rain'); document.querySelectorAll<HTMLInputElement>('[name=weather]').forEach((r) => { r.checked = r.value === w; }); };
   document.querySelectorAll<HTMLInputElement>('[name=weather]').forEach((r) => { r.onchange = () => setWeather(r.value as Weather); });
-  $('prev').onclick = () => choose(pick - 1); $('next').onclick = () => choose(pick + 1); const all = $<HTMLDialogElement>('garage'), showAll = garage(all, CARS, choose); $('all').onclick = () => showAll(pick);
+  $('prev').onclick = () => choose(pick - 1); $('next').onclick = () => choose(pick + 1); const all = $<HTMLDialogElement>('garage'), showAll = garage(all, CARS, (i) => {
+    const same = i === pick; choose(i); if (state !== 'drive' || same) return;
+    // A new car part way through a drive carries on from the same spot, but the drive no longer counts towards a best time.
+    timing = false; best = null; car.manual = car.manual && car.geared; notice = 5; news = `Now in the ${car.spec.name}. No best time this drive.`;
+  }); $('all').onclick = () => showAll(pick);
 
   let state: State = 'loading', time = 0, clock = 0, startS = 40, startDir: 1 | -1 = 1, from = 40, arrived = false, heading: 1 | -1 = 1, turn = 0, home = false, driven = 0, tolls = 0, news = '', shake = 0, snap = true, camYaw = 0; const gohtongS = data.gohtong * data.step, finishS = data.finish * data.step, gombakS = data.gombak * data.step; let startPath = up, atFoot = false, endAt: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 }, endR = 265; /* atFoot: already at the bottom, so reaching Gombak is not an arrival */ // outside First World Hotel, on the ring
   const setState = (s: State) => { state = s; document.body.dataset.state = s; frameTitle(); };
@@ -71,7 +75,13 @@ async function boot() {
   const begin = (s: number, dir: 1 | -1 = 1, path = dir > 0 ? up : down) => { startS = s; startDir = dir; startPath = path; atFoot = dir > 0; time = driven = tolls = 0; rec = new Recorder(); runKey = bestKey(car.spec.id, s, dir); best = loadBest(runKey); timing = true; if (best) haunt(); arrived = dir < 0; home = dir > 0; from = net.upS(path, s); jump(s, dir, path); gate.reset(from); car.manual = car.geared && !!localStorage.getItem('manual'); notice = car.geared && !car.manual && /manual/.test(car.spec.boxName) ? 5 : 0; news = 'This car is a manual: press G to shift it yourself'; sound.start(); setState('drive'); (document.activeElement as HTMLElement | null)?.blur(); };
   const title = () => { jump(13600); car.vx = 12; setState('title'); };
   $('full').onclick = () => begin(40); $('summit').onclick = () => begin(gohtongS + 330); $('descend').onclick = () => begin(down.length - 70, -1); $('gombak').onclick = () => begin(gombakS + 40, 1, foot); $('again').onclick = () => begin(startS, startDir, startPath); $('onward').onclick = () => { snap = true; setState('drive'); cam.fov = 60; (document.activeElement as HTMLElement | null)?.blur(); }; $('back').onclick = title;
-  input.onKey = (k) => { if (k === 'KeyT') setDaytime(DAYTIMES[(DAYTIMES.indexOf(daytime) + 1) % DAYTIMES.length]); if (k === 'KeyR' && state === 'drive') { const dir = car.path === down ? -1 : 1; car.place(car.s, undefined, dir); heading = dir; traffic.clearNear(car, 9); snap = true; } const radio = document.activeElement instanceof HTMLInputElement || all.open; if (state === 'title' && !radio && k === 'ArrowLeft') choose(pick - 1); if (state === 'title' && !radio && k === 'ArrowRight') choose(pick + 1); if (k === 'KeyM') sound.toggle(); if (k === 'KeyC' && state === 'drive') { inside = !inside; snap = true; } if (state === 'drive' && car.geared) { if (k === 'KeyG') { car.manual = !car.manual; localStorage.setItem('manual', car.manual ? '1' : ''); notice = 4; news = car.manual ? 'Manual shifting: E up, Q down' : 'Automatic shifting'; } if (k === 'KeyE') car.shiftBy(1); if (k === 'KeyQ') car.shiftBy(-1); } if (k === 'Escape' && state !== 'title') title(); };
+  // Buttons on the driving screen. Restart and New drive ask first; the drive holds still while any popup is open.
+  const ask = $<HTMLDialogElement>('ask'), sure = (q: string, yes: string, then: () => void) => { text('askq', q); text('askyes', yes); $('askyes').onclick = () => { ask.close(); then(); }; ask.showModal(); $('askno').focus(); };
+  $('askno').onclick = () => ask.close(); ask.onclick = (e) => { if (e.target === ask) ask.close(); };
+  const press = (id: string, act: () => void) => { $(id).onclick = () => { $(id).blur(); act(); }; }; // blurred, so Space or Enter while driving cannot press it again
+  press('restart', () => sure('Restart this drive?', 'Yes, restart', () => begin(startS, startDir, startPath))); press('fresh', () => sure('Start a new drive?', 'Yes, new drive', title)); press('swap', () => showAll(pick));
+  const held = () => ask.open || (all.open && state === 'drive');
+  input.onKey = (k) => { if (held()) return; if (k === 'KeyT') setDaytime(DAYTIMES[(DAYTIMES.indexOf(daytime) + 1) % DAYTIMES.length]); if (k === 'KeyR' && state === 'drive') { const dir = car.path === down ? -1 : 1; car.place(car.s, undefined, dir); heading = dir; traffic.clearNear(car, 9); snap = true; } const radio = document.activeElement instanceof HTMLInputElement || all.open; if (state === 'title' && !radio && k === 'ArrowLeft') choose(pick - 1); if (state === 'title' && !radio && k === 'ArrowRight') choose(pick + 1); if (k === 'KeyM') sound.toggle(); if (k === 'KeyC' && state === 'drive') { inside = !inside; snap = true; } if (state === 'drive' && car.geared) { if (k === 'KeyG') { car.manual = !car.manual; localStorage.setItem('manual', car.manual ? '1' : ''); notice = 4; news = car.manual ? 'Manual shifting: E up, Q down' : 'Automatic shifting'; } if (k === 'KeyE') car.shiftBy(1); if (k === 'KeyQ') car.shiftBy(-1); } if (k === 'Escape' && state !== 'title') title(); };
 
   // Route line in the corner, north up.
   const box = (() => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of [up, down, foot]) for (let i = 0; i < p.n; i++) { a = Math.min(a, p.x(i)); b = Math.max(b, p.x(i)); c = Math.min(c, p.z(i)); d = Math.max(d, p.z(i)); } return { a, b, c, d }; })();
@@ -144,7 +154,7 @@ async function boot() {
   };
   let auto = false, last = performance.now();
   const frame = (now: number) => {
-    const raw = (now - last) / 1000; last = now; tick(clamp(raw, 0.001, 0.05)); renderer.render(world.scene, cam);
+    const raw = (now - last) / 1000; last = now; if (!held()) tick(clamp(raw, 0.001, 0.05)); renderer.render(world.scene, cam);
     // Drop resolution on slower machines instead of dropping frames.
     slow = raw > 0.024 && raw < 0.2 ? slow + raw : Math.max(0, slow - raw * 2); if (slow > 2.5 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.82); slow = 0; resize(); }
     requestAnimationFrame(frame);

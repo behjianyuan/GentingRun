@@ -50,7 +50,7 @@ h1 { font-size: clamp(64px, 13vw, 168px); line-height: .84; letter-spacing: -.02
 @media (max-width: 820px) { #title, #end { background: linear-gradient(to top, rgb(8 26 30 / .92), rgb(8 26 30 / .78) 62%, transparent 92%); } }
 #toll { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 48px); text-align: center; background: rgb(12 16 19 / .86); padding: 11px 20px 12px; border-radius: 10px; font-size: 20px; font-weight: 500; text-shadow: none; }
 #toll[hidden] { display: none; }
-@media (max-width: 820px) { #toll { font-size: 16px; top: 128px; } .pick h2 { font-size: 31px; } }
+@media (max-width: 820px) { #toll { font-size: 16px; top: 172px; } .pick h2 { font-size: 31px; } }
 .seg { border: 0; padding: 0; width: min(500px, 100%); display: grid; grid-template-columns: repeat(4, 1fr); background: rgb(255 255 255 / .14); border-radius: 10px; } .seg legend { font-size: 14px; opacity: .82; padding: 0 0 5px; }
 .seg input { position: absolute; opacity: 0; } .seg span { display: block; text-align: center; padding: 10px 4px 11px; border-radius: 10px; font-size: 17px; font-weight: 500; cursor: pointer; } .seg span:hover { background: rgb(255 255 255 / .14); } .seg input:checked + span { background: #fff; color: #0c2030; } .seg input:focus-visible + span { outline: 3px solid #ffd21f; outline-offset: 2px; }
 #title h1 { font-size: clamp(50px, 7.4vw, 96px); }
@@ -76,3 +76,11 @@ h1 { font-size: clamp(64px, 13vw, 168px); line-height: .84; letter-spacing: -.02
 #sky { grid-template-columns: repeat(3, 1fr); }
 #opts { grid-template-columns: 4fr 3fr; column-gap: 10px; } #when { grid-column: span 2; width: auto; } #flow, #sky { width: auto; } #flow span, #sky span { font-size: 15px; }
 @media (max-height: 640px) and (min-width: 640px) { #opts { grid-template-columns: 4fr 4fr 3fr; } #when { grid-column: auto; } }
+/* Buttons on the driving screen, and the popup that asks before a drive is thrown away. */
+#menu { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; visibility: hidden; } [data-state=drive] #menu { visibility: visible; }
+#menu button { pointer-events: auto; padding: 7px 13px 8px; border-radius: 9px; background: rgb(8 26 30 / .55); font-size: 15px; font-weight: 500; text-shadow: none; touch-action: manipulation; } #menu button:hover { background: rgb(8 26 30 / .8); } #menu button:focus-visible, #ask button:focus-visible { outline: 3px solid #ffd21f; outline-offset: 2px; }
+#ask { margin: auto; width: min(430px, calc(100% - 32px)); padding: 22px 24px 24px; border: 0; border-radius: 14px; background: rgb(10 28 33 / .97); color: var(--ink); } #ask::backdrop { background: rgb(4 14 18 / .6); }
+#ask h2 { font-size: 34px; } #ask p { margin: 8px 0 18px; font-size: 17px; } #ask div { display: flex; gap: 10px; flex-wrap: wrap; }
+#ask button { flex: 1; white-space: nowrap; padding: 11px 16px 12px; border-radius: 10px; background: rgb(255 255 255 / .16); font-weight: 500; touch-action: manipulation; } #ask button:hover { background: rgb(255 255 255 / .28); } #askyes { background: var(--blue) !important; }
+@media (max-width: 560px) { #menu { gap: 6px; margin-top: 8px; } #menu button { font-size: 14px; padding: 6px 10px 7px; } }
+@media (max-width: 1100px) { #toll { top: 172px; } }
