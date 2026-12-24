@@ -1,4 +1,4 @@
-import { Design, P3, ridges, Row, Sheet } from './body';
+import { Design, flanks, P3, ridges, Row, Sheet } from './body';
 import { mazdaFront, mazdaTail, openings, tailOpenings } from './mazdaFront';
 
 /** Mazda 3 sedan and hatchback, shaped by eye from photographs. No maker badges. */
@@ -42,8 +42,8 @@ const HATCH: Row[] = [
 ];
 
 type Body = 'sedan' | 'hatch';
-/** The 1.5L has a plain steel roof; the 2.0L has a glass sunroof. */
-const livery = (body: Body, fine = false) => (k: Sheet) => {
+/** The 1.5L has a plain steel roof; the 2.0L has a glass sunroof. A fine body has real glass and tail lamps set into openings. */
+const livery = (body: Body, fine = false, sunroof = true) => (k: Sheet) => {
   const { g, e, fill, stroke, wrap, glass } = k;
   const seam = 'rgba(8,2,4,.72)', soft = 'rgba(0,0,0,.28)', chrome = '#c9cdd0', black = '#0d0e10', both = (f: (s: number) => void) => { f(1); f(-1); };
 
@@ -63,7 +63,7 @@ const livery = (body: Body, fine = false) => (k: Sheet) => {
 
   // Bonnet, windscreen, roof and (sedan) rear screen from above.
   glass('top', [[1.01, 0, 1], [1.0, 0.3], [0.915, 0.592, 1], [0.5, 0.56], [0.17, 0.515, 1], [0.215, 0.25], [0.23, 0, 1]]); fill(g, 'top', [[1.05, 0, 1], [1.035, 0.3], [0.94, 0.62, 1], [0.905, 0.6, 1], [0.985, 0.3], [1.0, 0, 1]], '#0a0b0c');
-  stroke('top', [[0.16, 0.53], [-0.6, 0.505], [-1.2, 0.49]], 'rgba(0,0,0,.45)', 3); if (!fine) fill(g, 'top', [[0.1, 0, 1], [0.09, 0.4], [0.05, 0.43, 1], [-0.42, 0.42, 1], [-0.44, 0, 1]], '#0d1013');
+  stroke('top', [[0.16, 0.53], [-0.6, 0.505], [-1.2, 0.49]], 'rgba(0,0,0,.45)', 3); { const roof = [[0.1, 0, 1], [0.09, 0.4], [0.05, 0.43, 1], [-0.42, 0.42, 1], [-0.44, 0, 1]]; if (sunroof && fine) glass('top', roof, ['#0a0b0c', 5]); else if (sunroof) fill(g, 'top', roof, '#0d1013'); }
   if (body === 'sedan') { glass('top', [[-1.2, 0, 1], [-1.185, 0.3], [-1.15, 0.475, 1], [-1.5, 0.49], [-1.8, 0.5, 1], [-1.86, 0.25], [-1.875, 0, 1]]); stroke('top', [[-1.9, 0], [-1.88, 0.3], [-1.83, 0.515], [-2.25, 0.5]], seam, 3); }
   // Bonnet edge: across the nose, over the lamps and back along the wings.
   const lid = [[3.42, 0], [3.44, 0.6], [3.5, 1.2], [3.72, 1.72], [4.4, 1.74], [5.5, 1.66], [6.5, 1.58], [7.02, 1.42]]; wrap(g, lid, '', ['nose', 'top', 'side'], [seam, 3], true); wrap(g, lid.map(([u, v]) => [u + 0.05, v - 0.04]), '', ['nose', 'top', 'side'], ['rgba(255,255,255,.10)', 3], true);
@@ -91,22 +91,12 @@ const rows: Record<Body, Row[]> = { sedan: [...FRONT, ...SEDAN], hatch: [...FRON
 /** Two raised lines run down the bonnet from the windscreen corners towards the grille. */
 const step = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const bonnet = (p: P3, u: number) => { if (u < 3.05 || u > 7) return; const t = Math.abs(p[2]) - (0.4 + (2.15 - p[0]) * 0.165), w = t < 0 ? 0.05 : 0.13; p[1] += 0.015 * Math.exp(-((t / w) ** 2)) * step(3.05, 3.7, u) * (1 - step(6, 7, u)); };
-for (const r of Object.values(rows)) ridges.set(r, bonnet);
-/**
- * The detailed sedan has its flanks shaped as well: a swell along the shoulder, a hollow through the doors that turns the
- * reflection into an S, sills tucked under, lips round the wheel arches and a haunch over the back wheel.
- */
-const bump = (t: number) => Math.exp(-t * t), AXLE = 1.3625, shaped: Row[] = [...rows.sedan];
-ridges.set(shaped, (p, u) => {
-  bonnet(p, u); const [x, y, z] = p; if (z < 0.6 || y > 1.0) return;
-  const side = step(0.6, 0.78, z) * step(-2.15, -1.8, x) * (1 - step(1.75, 2.1, x)), doors = step(-1.05, -0.7, x) * (1 - step(0.7, 1.05, x));
-  let d = 0.011 * bump((y - 0.87) / 0.08) * (0.55 + 0.45 * step(-0.6, 0.9, x)) - 0.02 * bump((y - 0.6) / 0.16) * doors - 0.04 * (1 - step(0.2, 0.4, y)) * doors + 0.014 * bump((x + AXLE) / 0.5) * bump((y - 0.8) / 0.15);
-  for (const a of [AXLE, -AXLE]) d += 0.015 * bump((Math.hypot(x - a, y - 0.33) - 0.4) / 0.055) * step(0.3, 0.42, y);
-  p[2] += d * side;
-});
+// Flanks are shaped on top of the bonnet lines, for every body.
+const shaped = rows.sedan; for (const r of Object.values(rows)) ridges.set(r, (p, u) => { bonnet(p, u); flanks(p, 1.3625, 0.335, 0.354, 2.28, r === rows.sedan ? -2.38 : -2.18); });
 const common = { wings: true, noseX: 2.28, arch: 0.354, rim: 'ten', mirror: [0.56, 1.03, 0.965], trim: 'paint', pipes: 0.56, handles: [{ x: -0.084, y: 0.862, z: 0.853 }, { x: -1.02, y: 0.878, z: 0.862 }] } satisfies Partial<Design>;
+const deep = { ...common, rows: shaped, parts: () => { const f = mazdaFront(shaped, 'sedan'), t = mazdaTail(shaped); return { parts: [...f.parts, ...t.parts], glow: f.glow, stop: t.stop }; }, tail: 17, tailX: -2.38, fin: [-1.05, 1.42, 0] as P3 };
 export const MAZDA3: Record<Body | 'sedan15', Design> = {
-  sedan15: { ...common, handles: [{ x: -0.084, y: 0.862, z: 0.861 }, { x: -1.02, y: 0.878, z: 0.875 }], key: 'mazda3-sedan-15', detail: true, rows: shaped, parts: () => { const f = mazdaFront(shaped, 'sedan'), t = mazdaTail(shaped); return { parts: [...f.parts, ...t.parts], glow: f.glow, stop: t.stop }; }, tail: 17, tailX: -2.38, fin: [-1.05, 1.42, 0], paint: livery('sedan', false) },
-  sedan: { ...common, key: 'mazda3-sedan', rows: rows.sedan, parts: () => mazdaFront(rows.sedan, 'sedan'), tail: 17, tailX: -2.38, fin: [-1.05, 1.42, 0], paint: livery('sedan') },
+  sedan15: { ...deep, key: 'mazda3-sedan-15', paint: livery('sedan', true, false) },
+  sedan: { ...deep, key: 'mazda3-sedan-20', paint: livery('sedan', true) },
   hatch: { ...common, key: 'mazda3-hatch', rim: 'tenDark', rows: rows.hatch, parts: () => mazdaFront(rows.hatch, 'hatch'), tail: 15, tailX: -2.18, fin: [-1.25, 1.42, 0], paint: livery('hatch') },
 };

@@ -9,7 +9,8 @@ import { CarSpec } from './cars';
 const std = (color: string, roughness: number, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
 
 export function cabin(s: CarSpec): THREE.Object3D[] {
-  const out: THREE.Object3D[] = [], AX = s.wb / 2, W = s.w, T = s.h, leather = std('#26272b', 0.55), trim = std('#141517', 0.8), dark = std('#08090a', 0.95);
+  const out: THREE.Object3D[] = [], AX = s.wb / 2, W = s.w, T = s.h, leather = std('#26272b', 0.55), base = 0.5 + (T - 1.44) * 0.6, // taller cars seat you higher
+    trim = std('#141517', 0.8), dark = std('#08090a', 0.95);
   const put = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, lean = 0) => { const k = new THREE.Mesh(g, m); k.position.set(x, y, z); k.rotation.z = lean; out.push(k); return k; };
   const pad = (l: number, h: number, w: number, r = 0.05) => new RoundedBoxGeometry(l, h, w, 4, r);
   // Floor, rear shelf and the dashboard with its cowl, screen and wheel.
@@ -19,7 +20,7 @@ export function cabin(s: CarSpec): THREE.Object3D[] {
   const wheel = put(new THREE.TorusGeometry(0.178, 0.017, 10, 36).rotateY(Math.PI / 2), trim, dashX - 0.33, dashTop - 0.03, 0.37, 0.38); wheel.add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.33), trim), new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.05, 16).rotateZ(Math.PI / 2), trim));
   put(pad(1.0, 0.22, 0.2, 0.04), trim, AX - 1.2, 0.52, 0);
   // Two front seats and a rear bench, each with head restraints.
-  const seat = (x: number, z: number, w: number, lean: number, rests: number[]) => { put(pad(0.5, 0.15, w), leather, x + 0.06, 0.51, z); const top = T - 0.4, len = top - 0.5; put(pad(0.14, len, w, 0.06), leather, x - 0.2 - Math.sin(lean) * len * 0.5, 0.5 + len * 0.5, z, lean); for (const q of rests) put(pad(0.1, 0.17, 0.25, 0.04), leather, x - 0.215 - Math.sin(lean) * (len + 0.1), top + 0.1, z + q, lean * 0.6); };
+  const seat = (x: number, z: number, w: number, lean: number, rests: number[]) => { put(pad(0.5, 0.15, w), leather, x + 0.06, base + 0.01, z); const top = T - 0.4, len = top - base; put(pad(0.14, len, w, 0.06), leather, x - 0.2 - Math.sin(lean) * len * 0.5, base + len * 0.5, z, lean); for (const q of rests) put(pad(0.1, 0.17, 0.25, 0.04), leather, x - 0.215 - Math.sin(lean) * (len + 0.1), top + 0.1, z + q, lean * 0.6); };
   for (const z of [-0.37, 0.37]) seat(AX - 1.36, z, 0.5, 0.32, [0]); seat(-AX + 0.5, 0, W - 0.52, 0.4, [-0.4, 0.4]);
   return out;
 }

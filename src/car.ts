@@ -1,4 +1,4 @@
-import { CARS, CarSpec, torque, tyreRadius } from './cars';
+import { CARS, CarSpec, chassisOf, torque, tyreRadius } from './cars';
 import { Network } from './network';
 import { angDiff, clamp, Path, ROAD_HALF } from './path';
 
@@ -9,17 +9,14 @@ export interface Controls { throttle: number; brake: number; steer: number } // 
 export { ROAD_HALF };
 export const BARRIER = ROAD_HALF + 0.75;
 
-const H = 0.52, G = 9.81, MU = 0.98, CDA = 0.62;
+const H = 0.52, G = 9.81, CDA = 0.62;
 export const IDLE = 800;
 /** Full pedal is firm, everyday braking rather than an emergency stop. */
 const PEDAL = 0.55;
-/** How fast the front wheels can be turned, in radians a second. Quick, so the car answers the driver at once. */
-const RACK = 4.5;
-/** Chassis figures every car shares unless its own spec says otherwise. */
-const BASE = { mu: MU, stiff: 13, front: 0.58, yaw: 1.12, rack: RACK, sens: 0 };
+
 /** Full lock follows from the published turning radius, measured at the outer front wheel. */
 const fullLock = (c: CarSpec) => Math.atan(c.wb / (Math.sqrt(c.turn ** 2 - c.wb ** 2) - c.track[0] / 2));
-const maxLock = (c: CarSpec, v: number) => Math.min(fullLock(c), Math.atan((c.wb * (c.chassis?.mu ?? MU) * G * 1.05) / Math.max(1, v * v)) + 0.05);
+const maxLock = (c: CarSpec, v: number) => Math.min(fullLock(c), Math.atan((c.wb * chassisOf(c).mu * G * 1.05) / Math.max(1, v * v)) + 0.05);
 
 /** Dynamic bicycle model: tyre slip, weight transfer, hill gravity and an automatic gearbox. */
 export class Car {
@@ -31,16 +28,20 @@ export class Car {
   private shift = 0; private sinceShift = 9;
   /** What the gearbox believes the driver wants: it follows the pedal up at once but lets go slowly, so a lift for a bend does not send the revs down and back up again. */
   private demand = 0;
+  /** Turbo boost, 0 to 1, and a hybrid's battery charge, 0 to 1. */
+  private boost = 0; soc = 0.7;
   /** True while the gearbox is between gears and the engine is not pulling. */
   get shifting() { return this.shift > 0; }
   /** Top speed in m/s: the published figure, or where power meets drag if none is published. */
   /** Loaded tyres roll slightly smaller than their printed size. */
-  readonly rw: number; readonly vmax: number; private cda = CDA; private ch = BASE;
+  readonly rw: number; readonly vmax: number; private cda = CDA; private ch: ReturnType<typeof chassisOf>;
   constructor(public path: Path, readonly spec: CarSpec = CARS[0], readonly net?: Network) {
-    this.rw = tyreRadius(spec.tyre) * 0.97; this.ch = { ...BASE, ...spec.chassis };
-    let v = 20; while (v < 62 && spec.hp * 745.7 * spec.eff > (0.5 * 1.2 * CDA * v * v + 0.013 * spec.kg * G) * v) v += 0.1;
+    this.rw = tyreRadius(spec.tyre) * 0.97; this.ch = chassisOf(spec);
+    // A hybrid must hold its top speed on the engine alone, once the battery has nothing left to add.
+    const hp = spec.hybrid?.engine ?? spec.hp;
+    let v = 20; while (v < 62 && hp * 745.7 * spec.eff > (0.5 * 1.2 * CDA * v * v + 0.013 * spec.kg * G) * v) v += 0.1;
     // Published top speeds imply how slippery the car is: trim drag where the default would fall short.
-    if (spec.top) { const t = spec.top / 3.6; this.cda = Math.min(CDA, ((spec.hp * 745.7 * spec.eff * 0.93) / t - 0.013 * spec.kg * G) / (0.6 * t * t)); }
+    if (spec.top) { const t = spec.top / 3.6; this.cda = Math.min(CDA, ((hp * 745.7 * spec.eff * 0.93) / t - 0.013 * spec.kg * G) / (0.6 * t * t)); }
     this.vmax = spec.top ? spec.top / 3.6 : Math.min(v, 58);
   }
 
@@ -52,7 +53,7 @@ export class Car {
     lat ??= -1.8 * dir;
     const pl = this.path.plaza; if (pl && s > pl.from - 25 && s < pl.to + 5) lat = this.path.laneCentre(lat);
     const p = this.path.at(s);
-    Object.assign(this, { s, lat, psi: dir > 0 ? p.psi : p.psi + Math.PI, x: p.x - Math.sin(p.psi) * lat, z: p.z + Math.cos(p.psi) * lat, y: p.y, grade: p.grade, vx: 0, vy: 0, r: 0, steer: 0, ax: 0, ay: 0, gear: 1, rpm: IDLE, reverse: false, slip: 0, impact: 0, demand: 0 });
+    Object.assign(this, { s, lat, psi: dir > 0 ? p.psi : p.psi + Math.PI, x: p.x - Math.sin(p.psi) * lat, z: p.z + Math.cos(p.psi) * lat, y: p.y, grade: p.grade, vx: 0, vy: 0, r: 0, steer: 0, ax: 0, ay: 0, gear: 1, rpm: IDLE, reverse: false, slip: 0, impact: 0, demand: 0, boost: 0, soc: 0.7 });
   }
   get kmh() { return Math.abs(this.vx) * 3.6; }
 
@@ -93,7 +94,7 @@ export class Car {
   }
 
   private step(dt: number, c: Controls) {
-    const { kg: M, wb: L, eff, rwd } = this.spec, { mu: MU, stiff, sens, rack } = this.ch, A = L * (rwd ? 0.5 : 1 - this.ch.front), B = L - A, IZ = M * this.ch.yaw;
+    const { kg: M, wb: L, eff, rwd } = this.spec, { mu: MU, stiff, sens, rack } = this.ch, A = L * (1 - this.ch.front), B = L - A, IZ = M * this.ch.yaw;
     let th = clamp(c.throttle, 0, 1), br = clamp(c.brake, 0, 1);
     if (br > 0.1 && th < 0.1 && this.vx < 0.4) this.reverse = true;
     if (th > 0.1 && this.vx > -0.4) this.reverse = false;
@@ -111,11 +112,19 @@ export class Car {
 
     // Below the converter's coupling speed the engine sits higher in its rev range than the wheels alone would allow.
     const engine = this.spec.box === 'ev' ? v / this.rw * 9.549 * ratio : Math.max(this.rpm, 1500);
-    let drive = this.shift > 0 ? 0 : (th * torque(this.spec, engine) * ratio * eff) / this.rw;
+    // Off boost a turbo engine gives about half its torque; a hybrid with a flat battery has only what its engine can generate.
+    const { turbo, hybrid } = this.spec; let puff = 1, hp = this.spec.hp;
+    if (turbo) { this.boost += (th - this.boost) * Math.min(1, dt / (turbo * (this.rpm < this.spec.nmFrom + 400 ? 1.7 : 1))); puff = 0.5 + 0.5 * Math.min(1, this.boost / Math.max(th, 0.05)); }
+    if (hybrid) hp = hybrid.engine + (hp - hybrid.engine) * Math.min(1, this.soc / 0.12);
+    let drive = this.shift > 0 ? 0 : (th * puff * torque(this.spec, engine, hp) * ratio * eff) / this.rw;
     drive *= clamp((this.vmax - this.vx) * 1.2, 0, 1);
     if (th < 0.05 && v > 2) drive -= (0.006 * this.rpm * Math.min(ratio, 14)) / this.rw; // engine braking
     if (this.reverse) drive = -drive;
     const dir = Math.sign(this.vx) || 0, bf = br * PEDAL * W;
+    if (hybrid) { // the battery drains when the motor asks for more than the engine makes, and fills from spare engine power and from braking
+      const P = (Math.max(0, drive) * v) / eff / 1000, Pe = hybrid.engine * 0.7457, spare = P > Pe ? Pe - P : th > 0.05 ? Math.min(18, (Pe - P) * 0.5) : v > 2 ? 8 : 0;
+      this.soc = clamp(this.soc + ((spare + Math.min(45, (bf * 0.6 * v) / 1000)) * dt) / hybrid.kJ, 0, 1);
+    }
     // Driven rear wheels have stability control: it holds back power by as much grip as the bend is using.
     const spare = Math.sqrt(Math.max(0.1, 1 - (this.ay / (MU * G)) ** 2));
     const Fxf = clamp((rwd ? 0 : drive) - dir * bf * 0.65, -Fzf * MU * 0.97, Fzf * MU * 0.92), Fxr = clamp((rwd ? drive : 0) - dir * bf * 0.35, -Fzr * MU * 0.8, Fzr * MU * (rwd ? 0.92 * spare : 0.8));

@@ -30,7 +30,7 @@ describe.each(CARS)('$name $variant', (spec) => {
     const c = new Car(line(0), spec); c.place(4, 0); let t = 0, sprint = 0; while (t < 110) { c.update(1 / 60, flatOut); t += 1 / 60; if (!sprint && c.kmh >= 100) sprint = t; }
     const h = new Car(line(0.12), spec); h.place(4, 0); run(h, 25, () => flatOut);
     console.log(`${spec.id.padEnd(16)} 0-100 ${sprint.toFixed(1)} s (published ${spec.sprint ?? '-'}) | top ${c.kmh.toFixed(0)} (published ${spec.top ?? '-'}) | 12% hill ${h.kmh.toFixed(0)} km/h in gear ${h.gear}`);
-    if (spec.sprint) expect(Math.abs(sprint - spec.sprint)).toBeLessThan(0.5); if (spec.top) expect(Math.abs(c.kmh - spec.top)).toBeLessThan(6);
+    const target = spec.sprint ?? spec.sprintEst; if (target) expect(Math.abs(sprint - target)).toBeLessThan(0.5); if (spec.top) expect(Math.abs(c.kmh - spec.top)).toBeLessThan(6);
     expect(h.kmh).toBeLessThan(c.kmh); expect(h.kmh).toBeGreaterThan(60);
   });
 });
