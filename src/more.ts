@@ -145,7 +145,7 @@ const LOOKS: Look[] = [
   { id: 'tesla-y', from: 'hrv', rim: 'star', sill: 0.22, roof: 0.93, handle: [[9.8, 2.5], [11.9, 2.5]],
     // The same arc stood taller and drawn out over a long wheelbase, ending in a high rounded tail.
     cuts: [[2.31, 0.24, 0.24], [2.375, 0.4, 0.4], [2.39, 0.58, 0.59], [2.36, 0.76, 0.77], [2.2, 0.88, 0.88], [1.92, 0.97, 0.96], [1.58, 1.04, 1.02], [1.25, 1.09, 1.06], [0.75, 1.38, 1.08], [0.35, 1.57, 1.09], [0, 1.645, 1.1], [-0.4, 1.668, 1.11], [-0.9, 1.65, 1.125], [-1.4, 1.59, 1.145], [-1.8, 1.5, 1.16], [-2.1, 1.4, 1.165], [-2.2, 1.345, 1.16], [-2.42, 1.2, 1.1], [-2.55, 1.1, 1.02], [-2.575, 0.88, 0.86], [-2.586, 0.62, 0.62], [-2.52, 0.3, 0.3]],
-    side: (k) => { saloon(k, 7.7, 10.3, 14.2, 14.9, 7.35, 12.4); k.fill(k.g, 'top', lid(k, 9.02, 15.3, 0.9), '#08090a'); rearGlass(k, HATCH); }, face: (k) => { // light bar across a blank nose with the headlamps set low; one long lamp across the back
+    side: (k) => { saloon(k, 7.7, 10.3, 14.2, 14.9, 7.35, 12.4); k.surround(1.445, 0.36, 0.45); /* its slim black arch trims */ k.fill(k.g, 'top', lid(k, 9.02, 15.3, 0.9), '#08090a'); rearGlass(k, HATCH); }, face: (k) => { // light bar across a blank nose with the headlamps set low; one long lamp across the back
     frontBar(k, 3.32); headlamp(k, [[2.3, 1.5, 1], [2.35, 2.3], [2.6, 2.75, 1], [2.1, 2.72, 1], [1.95, 2.1], [2.0, 1.55, 1]], [[2.2, 1.7], [2.22, 2.4]], 5); eyes(k, [[2.18, 1.85], [2.2, 2.25]], 8);
     grille(k, sym([[0, 0.43], [0.55, 0.43, 1], [0.64, 0.34, 1], [0.5, 0.275, 1], [0, 0.275]]), 'plain'); plate(k, 'nose', 0.5);
     hatchLamp(k, 1.08, 1.0, '#3a0a0e'); back(k, 'hrv'); band(k, 'rear', 0.42); band(k, 'nose', 0.26);
@@ -201,13 +201,14 @@ const LOOKS: Look[] = [
     grille(k, sym([[0, 0.56], [0.34, 0.55], [0.46, 0.44], [0.34, 0.33], [0, 0.31]]), 'hex'); plate(k, 'nose', 0.39); both((s) => k.fill(k.g, 'nose', [[0.66 * s, 0.5, 1], [0.72 * s, 0.5, 1], [0.76 * s, 0.3, 1], [0.68 * s, 0.3, 1]], black));
     tail(k, [[17.5, 1.3], [17.35, 1.8], [17.6, 2.3], [18.1, 2.4], [18.4, 1.9], [18.2, 1.35]], [[17.6, 1.5], [17.55, 1.9], [17.8, 2.2]], '#5d0b11'); k.ring(18.0, 1.85, 0.036); back(k, 'civic'); band(k, 'rear', 0.3);
   } },
-  { id: 'civic-type-r', from: 'civic', full: true, rim: 'tenDark', trim: 'black', pipes: 0.11, parts: wing, sill: 0.18, roof: 0.93, handle: [[9.9, 2.5], [12.0, 2.5]],
+  { id: 'civic-type-r', from: 'civic', full: true, rim: 'tenDark', trim: 'black', parts: wing, sill: 0.18, roof: 0.93, handle: [[9.9, 2.5], [12.0, 2.5]],
     // A liftback: the Civic's nose and bonnet, then a roof that runs on past the rear doors and down a long hatch to a short high tail.
     cuts: [[2.23, 0.19, 0.19], [2.29, 0.33, 0.33], [2.3, 0.48, 0.49], [2.27, 0.63, 0.64], [2.12, 0.72, 0.72], [1.82, 0.8, 0.79], [1.42, 0.865, 0.85], [0.98, 0.92, 0.9], [0.52, 1.17, 0.92], [0.14, 1.34, 0.93], [-0.2, 1.397, 0.94], [-0.55, 1.407, 0.95], [-0.95, 1.39, 0.96], [-1.3, 1.335, 0.975], [-1.62, 1.24, 0.99], [-1.9, 1.13, 1], [-2.08, 1.06, 0.995], [-2.22, 1.04, 0.97], [-2.26, 0.92, 0.9], [-2.28, 0.76, 0.74], [-2.295, 0.58, 0.58], [-2.29, 0.4, 0.4], [-2.23, 0.19, 0.19]],
     side: (k) => { saloon(k, 7.7, 10.2, 13.3, 14.0, 7.35, 12.5); k.glass('top', lid(k, 13.3, 16.2, 0.85)); k.stroke('top', lid(k, 13.15, 16.6, 0.95), seam, 3); }, face: (k) => {
     k.wrap(k.g, [[18.0, 0], [18.0, 0.9]], '', ['rear'], ['#5a0c12', 9], true); // the strip joining the hatchback's lamps // the Civic's own face with a deeper intake, a bonnet vent, wider sills and a diffuser
     grille(k, sym([[0, 0.52], [0.56, 0.52, 1], [0.68, 0.45, 1], [0.62, 0.262, 1], [0, 0.25]]), 'hex', [black, 7]); plate(k, 'nose', 0.4); k.fill(k.g, 'top', [[1.62, 0, 1], [1.62, 0.2, 1], [1.5, 0.18, 1], [1.5, 0, 1]], '#101214');
-    k.fill(k.g, 'side', [[1.05, 0.27, 1], [-1.05, 0.27, 1], [-1.05, 0.1, 1], [1.05, 0.1, 1]], black); band(k, 'rear', 0.36); k.stroke('nose', [[-0.6, 0.24], [0.6, 0.24]], '#b5121b', 4); k.stroke('rear', [[-0.7, 0.36], [0.7, 0.36]], '#b5121b', 3);
+    k.fill(k.g, 'side', [[1.05, 0.27, 1], [-1.05, 0.27, 1], [-1.05, 0.1, 1], [1.05, 0.1, 1]], black); band(k, 'rear', 0.36);
+    k.wrap(k.g, [[1.72, 2.12, 1], [1.68, 2.6, 1], [1.2, 3.0], [0.6, 3.2, 1], [0.25, 3.05, 1], [0.25, 2.2, 1], [1.0, 2.1]], black, NS); band(k, 'nose', 0.25); k.fill(k.g, 'side', [[1.8, 0.25, 1], [2.4, 0.25, 1], [2.4, 0.1, 1], [1.8, 0.1, 1]], black); // one air inlet at each corner over a black lip, in place of the Civic's separate patches k.stroke('nose', [[-0.6, 0.24], [0.6, 0.24]], '#b5121b', 4); k.stroke('rear', [[-0.7, 0.36], [0.7, 0.36]], '#b5121b', 3);
   } },
   { id: 'gr-yaris', from: 'hrv', rim: 'tenDark', pipes: 0.5, sill: 0.21, roof: 0.9, handle: [[10.75, 2.6]],
     // Three doors: a short nose, a roof that falls away behind the driver to a spoiler, and a waist that kicks up over broad rear arches.
@@ -248,6 +249,8 @@ function kit(_: (p: P3) => P3, s: CarSpec) {
 /** A tall wing on two stands. */
 function wing(M: (p: P3) => P3, s: CarSpec) {
   const m = new THREE.MeshPhysicalMaterial({ color: '#0b0c0d', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 }), [x, y] = M([-2.1, 1.02, 0]), w = s.w - 0.12;
-  const blade = box(0.24, 0.022, w, m, [x - 0.02, y + 0.2, 0]); blade.rotation.z = -0.1; return [blade, ...[1, -1].map((q) => box(0.2, 0.2, 0.02, m, [x + 0.02, y + 0.1, q * w * 0.36])), ...[1, -1].map((q) => box(0.26, 0.07, 0.016, m, [x - 0.02, y + 0.2, q * w * 0.5]))];
+  const tx = M([-2.346, 0.3, 0])[0] + 0.03, chrome = std('#c4c9cc', 0.2, 0.85), soot = std('#0b0c0d', 0.8), pipe = (r: number, z: number) => [[r, 0.16, chrome], [r - 0.007, 0.162, soot]].map(([q, l, mat]) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(q as number, q as number, l as number, 24).rotateZ(Math.PI / 2), mat as THREE.Material); c.position.set(tx, 0.27, z); return c; });
+  const blade = box(0.24, 0.022, w, m, [x - 0.02, y + 0.2, 0]); blade.rotation.z = -0.1; return [blade, ...pipe(0.052, 0), ...pipe(0.04, 0.115), ...pipe(0.04, -0.115), // three pipes in the middle, the centre one larger
+    ...[1, -1].map((q) => box(0.2, 0.2, 0.02, m, [x + 0.02, y + 0.1, q * w * 0.36])), ...[1, -1].map((q) => box(0.26, 0.07, 0.016, m, [x - 0.02, y + 0.2, q * w * 0.5]))];
 }
 export const MORE: Record<string, Design> = Object.fromEntries(LOOKS.map((o) => [o.id, derive(o)]));
