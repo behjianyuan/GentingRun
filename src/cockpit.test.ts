@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { CARS } from './cars';
 import { COCKPITS, cockpitKey, cockpitOf } from './cockpit';
+import { CENTRE, CLUSTER } from './screens';
 
 test('every car has its own cockpit drawn, and no entry is left unused', () => {
   const keys = new Set(CARS.map((c) => cockpitKey(c.id)));
@@ -18,4 +19,10 @@ test('every dashboard has its own outline that stays inside the car, and a hood 
     for (const [u] of k.dash.line) expect(u, c.id).toBeLessThanOrEqual(0.05); // clear of the steering wheel
     if (k.cluster === 'dials' || k.cluster === 'panel') { expect(k.hood, c.id).toBeDefined(); expect(k.hood!.h, c.id).toBeLessThanOrEqual(0.14); }
   }
+});
+
+test('every cockpit has its own instruments and centre screen drawn, and none is drawn for a car that has none', () => {
+  const keys = Object.keys(COCKPITS), has = (what: 'cluster' | 'screen') => keys.filter((k) => (what === 'cluster' ? cockpitOf(k).cluster : cockpitOf(k).screen.kind) !== 'none').sort();
+  expect(Object.keys(CLUSTER).sort()).toEqual(has('cluster'));
+  expect(Object.keys(CENTRE).sort()).toEqual(has('screen'));
 });

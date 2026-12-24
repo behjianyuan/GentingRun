@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SCALE } from './cockpit';
+import { readout } from './cockpit';
 import { Car } from './car';
 import { CarSpec, chassisOf, tyreRadius } from './cars';
 import { ALMERA } from './almera';
@@ -31,7 +31,7 @@ export class CarModel {
     const d = design(s); if (d) {
       const m = buildBody(d, s); this.lamp = m.lamp; this.brake = m.brake; this.glow = m.glow; this.stop = m.stop; for (const q of m.glow) q.emissiveIntensity = this.lit ? 5 : 1.6; this.lamp.emissiveIntensity = this.lit ? 4 : 0.9; this.body.add(...m.body);
       for (const w of m.wheels) { const g = new THREE.Group(), r = new THREE.Group(); r.add(w.mesh); g.add(r); g.position.set(w.x, w.y, w.z); g.add(brake(w.x < 0 && s.rear ? s.rear : s.tyre, w.x > 0, Math.sign(w.z))); this.wheels.push(g); this.root.add(g); }
-      this.body.add(...cabin(s)); this.helm = this.body.getObjectByName('steer'); this.speedo = this.body.getObjectByName('speedo'); this.tacho = this.body.getObjectByName('tacho'); this.root.add((this.under = groundShadow(s))); return;
+      this.body.add(...cabin(s)); this.helm = this.body.getObjectByName('steer'); this.speedo = this.body.getObjectByName('speedo'); this.tacho = this.body.getObjectByName('tacho'); this.kmh = this.body.getObjectByName('kmh'); this.revs = this.body.getObjectByName('revs'); this.shown = 0; this.root.add((this.under = groundShadow(s))); return;
     }
     const std = (color: string, roughness: number, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
     const paint = new THREE.MeshPhysicalMaterial({ color: s.paint.hex, roughness: 0.36, metalness: s.paint.metal * 0.6, clearcoat: 1, clearcoatRoughness: 0.09 }), glass = std('#0d1318', 0.08, 0.6), dark = std('#17181a', 0.8), lamp = (this.lamp = std('#ffffff', 0.2, 0, { emissive: '#fff4d8', emissiveIntensity: this.lit ? 4 : 0.9 }));
@@ -63,12 +63,13 @@ for (const [x, z] of [[ax, -1], [ax, 1], [-ax, -1], [-ax, 1]]) { const g = new T
   }
   /** A small bump over the front or rear axle. */
   jolt(axle: number) { this.hop = 0.011; this.nod = axle ? -0.0028 : 0.0028; }
-  private hop = 0; private nod = 0; private helm?: THREE.Object3D; private speedo?: THREE.Object3D; private tacho?: THREE.Object3D;
+  private hop = 0; private nod = 0; private helm?: THREE.Object3D; private speedo?: THREE.Object3D; private tacho?: THREE.Object3D; /** Speed in figures and the cover of a rev bar, where the car's displays have them, and the speed now showing. */ private kmh?: THREE.Object3D; private revs?: THREE.Object3D; private shown = 0;
   update(c: Car, dt: number, along: number) {
     this.root.position.set(c.x, c.y + 0.01, c.z); this.root.rotation.set(0, -c.psi, Math.atan(c.grade * along));
     const k = Math.min(1, dt * 9); this.pitch += (c.ax * chassisOf(c.spec).pitch - this.pitch) * k; this.roll += (-c.ay * chassisOf(c.spec).roll - this.roll) * k; // body leans out of the bend
     const fade = Math.exp(-dt * 20); this.hop *= fade; this.nod *= fade; this.body.position.y = this.hop; this.body.rotation.set(this.roll, 0, this.pitch + this.nod); this.spin -= (c.vx / c.rw) * dt;
-    if (this.helm) this.helm.rotation.x = c.steer * 13; const sweep = (o: THREE.Object3D | undefined, f: number) => { if (o) o.rotation.x = (Math.min(1, f) * 1.4 - 0.7) * Math.PI; }; sweep(this.speedo, (Math.abs(c.vx) * 3.6) / SCALE.speedo); sweep(this.tacho, c.rpm / SCALE.tacho); this.wheels.forEach((w, i) => { w.rotation.y = i < 2 ? -c.steer : 0; w.children[0].rotation.z = this.spin; });
+    if (this.helm) this.helm.rotation.x = c.steer * 13; const sweep = (o: THREE.Object3D | undefined, v: number) => { if (o) o.rotation.x = o.userData.from + Math.min(1, v / o.userData.max) * (o.userData.to - o.userData.from); }, kmh = Math.abs(c.vx) * 3.6; sweep(this.speedo, kmh); sweep(this.tacho, c.rpm);
+    if (this.kmh && Math.round(kmh) !== this.shown) readout(this.kmh, (this.shown = Math.round(kmh))); if (this.revs) this.revs.scale.z = Math.max(0.001, 1 - c.rpm / this.revs.userData.max); this.wheels.forEach((w, i) => { w.rotation.y = i < 2 ? -c.steer : 0; w.children[0].rotation.z = this.spin; });
     this.brake.emissiveIntensity = c.braking ? 3.4 : this.lit ? 1 : 0.25; for (const m of this.stop) m.emissiveIntensity = this.brake.emissiveIntensity;
   }
 }

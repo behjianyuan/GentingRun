@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CarSpec } from './cars';
 import { flagship } from './flagship';
+import { CENTRE, CLUSTER, Draw, Face, numerals } from './screens';
 
 /** What the driver sees in front of them, car by car. Sizes are real: screens in inches, the rest in metres. */
 export interface Cockpit {
@@ -64,7 +65,8 @@ export const COCKPITS: Record<string, Partial<Cockpit>> = {
 };
 /** Variants that share a cabin share a cockpit: the Mazda 3's two engines, and the plug-in T2. */
 export const cockpitKey = (id: string) => id.replace(/^mazda3-\d+-/, 'mazda3-').replace('jetour-t2-phev', 'jetour-t2');
-export const cockpitOf = (id: string): Cockpit => ({ ...BASE, ...COCKPITS[cockpitKey(id)] });
+const whose = new WeakMap<Cockpit, string>();
+export const cockpitOf = (id: string): Cockpit => { const k = { ...BASE, ...COCKPITS[cockpitKey(id)] }; whose.set(k, cockpitKey(id)); return k; };
 
 const std = (color: string, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 const pad = (l: number, h: number, w: number, r = 0.03) => new RoundedBoxGeometry(l, h, w, 4, Math.min(r, l / 2.1, h / 2.1, w / 2.1));
@@ -78,44 +80,26 @@ function solid(l: Line, w: number, r: number) {
 }
 /** Half an outline standing on its base, a wide and b tall: a round arch at n = 2, squarer as n grows. */
 const arch = (a: number, b: number, n: number) => Array.from({ length: 25 }, (_, i) => { const c = Math.cos((i / 24) * Math.PI), q = Math.sin((i / 24) * Math.PI); return new THREE.Vector2(a * Math.sign(c) * Math.abs(c) ** (2 / n), b * q ** (2 / n)); });
-type Draw = (g: CanvasRenderingContext2D, W: number, H: number) => void;
 const canvas = (w: number, h: number, draw: Draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 /** A lit display facing the driver, w wide and h tall, drawn by the caller on a canvas. */
 const lit = (w: number, h: number, draw: Draw) => new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: canvas(1024, Math.max(64, Math.round((1024 * h) / w)), draw), toneMapped: false }));
-// Round instruments: where each sits across the panel, how big it is, and what it reads. Speed is on the right of two and in the middle of three; one dial alone counts revs.
+// Round instruments: where each sits across the panel and how big it is. What each reads is the car's own (src/screens.ts).
 const dialsAt = (n = 2) => (n === 1 ? [0.5] : n === 3 ? [0.2, 0.5, 0.8] : [0.24, 0.76]), dialR = (n: number, x: number) => (n === 1 ? 0.46 : n === 3 && x !== 0.5 ? 0.32 : 0.4);
-const ROLE: Record<number, string[]> = { 1: ['tacho'], 2: ['tacho', 'speedo'], 3: ['tacho', 'speedo', ''] }, A0 = Math.PI * 0.8, A1 = Math.PI * 2.2;
-/** Top of the speedometer's scale in km/h and of the rev counter's in rpm: carModel turns the needles against these. */
-export const SCALE = { speedo: 240, tacho: 8000 };
-const dials = (glow: string, n = 2): Draw => (g, W, H) => {
-  g.fillStyle = '#05080a'; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle';
-  dialsAt(n).forEach((x, i) => {
-    const r = H * dialR(n, x), cx = W * x, cy = H * 0.54, what = ROLE[n][i], speed = what === 'speedo', marks = speed ? 12 : what ? 8 : 4;
-    g.strokeStyle = glow; g.lineWidth = H * 0.022; g.beginPath(); g.arc(cx, cy, r, A0, A1); g.stroke();
-    if (what === 'tacho') { g.strokeStyle = '#e0261c'; g.beginPath(); g.arc(cx, cy, r, A0 + (A1 - A0) * 0.81, A1); g.stroke(); }
-    g.fillStyle = glow; g.font = `600 ${Math.round(r * 0.26)}px sans-serif`; g.strokeStyle = glow; g.lineWidth = H * 0.014;
-    for (let j = 0; j <= marks; j++) { const a = A0 + ((A1 - A0) * j) / marks, c = Math.cos(a), q = Math.sin(a); g.beginPath(); g.moveTo(cx + c * r * 0.8, cy + q * r * 0.8); g.lineTo(cx + c * r * 0.95, cy + q * r * 0.95); g.stroke(); if (what && (!speed || j % 2 === 0)) g.fillText(String(speed ? j * 20 : j), cx + c * r * 0.6, cy + q * r * 0.6); }
-    g.globalAlpha = 0.55; g.font = `${Math.round(r * 0.18)}px sans-serif`; g.fillText(speed ? 'km/h' : what ? 'x1000' : 'F      E', cx, cy + r * 0.55); g.globalAlpha = 1;
-  });
-  if (n === 2) { g.fillStyle = glow; g.globalAlpha = 0.85; g.font = `600 ${Math.round(H * 0.2)}px sans-serif`; g.fillText('D', W * 0.5, H * 0.36); g.globalAlpha = 0.4; g.fillRect(W * 0.43, H * 0.6, W * 0.14, H * 0.05); g.fillRect(W * 0.45, H * 0.72, W * 0.1, H * 0.05); g.globalAlpha = 1; }
-  if (n === 1) { g.fillStyle = glow; g.globalAlpha = 0.5; for (const x of [0.06, 0.8]) { g.fillRect(W * x, H * 0.3, W * 0.14, H * 0.12); g.fillRect(W * x, H * 0.5, W * 0.1, H * 0.08); } g.globalAlpha = 1; }
-};
-/** The instruments on a lit panel, with needles named 'speedo' and 'tacho' for carModel to turn. */
-function gauges(w: number, h: number, k: Cockpit) {
-  const n = k.dials ?? 2, m = lit(w, h, dials(k.glow, n)), red = new THREE.MeshBasicMaterial({ color: '#ff4a1f', toneMapped: false });
-  dialsAt(n).forEach((x, i) => { if (!ROLE[n][i]) return; const r = h * dialR(n, x), g = new THREE.Group(); g.name = ROLE[n][i]; g.position.set(-0.002, -0.04 * h, (x - 0.5) * w); g.rotation.x = -0.7 * Math.PI; g.add(new THREE.Mesh(new THREE.BoxGeometry(0.002, r * 0.9, 0.0032).translate(0, r * 0.38, 0), red), new THREE.Mesh(new THREE.CylinderGeometry(r * 0.12, r * 0.12, 0.003, 16).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#15171a' }))); m.add(g); });
+/** A lit display with whatever moves on it: needles named 'speedo' and 'tacho', the speed in figures named 'kmh' and the cover of a rev bar named 'revs'. carModel moves them. */
+function show(w: number, h: number, f: Face) {
+  const m = lit(w, h, f.draw), flat = (color: string, more = {}) => new THREE.MeshBasicMaterial({ color, toneMapped: false, ...more }), deg = Math.PI / 180;
+  for (const n of f.needles ?? []) { const L = n.r * h, g = new THREE.Group(); g.name = n.name; g.userData = { from: (n.a0 + 90) * deg, to: (n.a1 + 90) * deg, max: n.max }; g.position.set(-0.002, (0.5 - n.y) * h, (n.x - 0.5) * w); g.rotation.x = g.userData.from; g.add(new THREE.Mesh(new THREE.BoxGeometry(0.002, L * (1 - n.from), Math.min(0.003, Math.max(0.0016, L * 0.07))).translate(0, (L * (1 + n.from)) / 2, 0), flat(n.colour))); if (!n.from) g.add(new THREE.Mesh(new THREE.CylinderGeometry(L * 0.13, L * 0.13, 0.003, 16).rotateZ(Math.PI / 2), flat('#15171a'))); m.add(g); }
+  if (f.kmh) { const dh = f.kmh.h * h, g = new THREE.Group(), ink = flat('#ffffff', { map: canvas(640, 96, numerals(f.kmh.colour)), alphaTest: 0.4 }); g.name = 'kmh'; g.userData.pitch = dh * 0.62; g.position.set(-0.0015, (0.5 - f.kmh.y) * h, (f.kmh.x - 0.5) * w); for (let i = 0; i < 3; i++) g.add(new THREE.Mesh(new THREE.PlaneGeometry(dh * 0.667, dh).rotateY(-Math.PI / 2), ink)); readout(g, 0); m.add(g); }
+  if (f.revs) { const r = f.revs, l = (r.x1 - r.x0) * w, c = new THREE.Mesh(new THREE.PlaneGeometry(l, r.h * h).rotateY(-Math.PI / 2).translate(0, 0, -l / 2), flat(r.colour)); c.name = 'revs'; c.userData.max = r.max; c.position.set(-0.001, (0.5 - r.y) * h, (r.x1 - 0.5) * w); m.add(c); }
   return m;
 }
-/** A centre screen: a map, with tiles down one side, or the car itself on a pale screen. */
-const nav = (light: boolean | undefined, glow: string): Draw => (g, W, H) => {
-  const tall = H > W, split = tall ? 0 : W * 0.3, mh = tall ? 0.62 : 1; g.fillStyle = light ? '#dfe5e8' : '#0b141a'; g.fillRect(0, 0, W, H); g.fillStyle = light ? '#f6f8f9' : '#12222c'; g.fillRect(split, 0, W - split, H * mh);
-  g.strokeStyle = light ? '#b9c3c9' : '#2c4a5c'; g.lineWidth = W * 0.014; for (const [a, b, c, d] of [[0.35, 0.1, 0.95, 0.5], [0.5, 0, 0.62, 1], [0.3, 0.75, 1, 0.3], [0.75, 0, 0.7, 1], [0.3, 0.35, 1, 0.8]]) { g.beginPath(); g.moveTo(split + ((W - split) * (a - 0.3)) / 0.7, H * b * mh); g.lineTo(split + ((W - split) * (c - 0.3)) / 0.7, H * d * mh); g.stroke(); }
-  g.strokeStyle = '#3d8bff'; g.lineWidth = W * 0.022; g.lineJoin = 'round'; g.beginPath(); g.moveTo(split + (W - split) * 0.2, H * mh * 0.95); g.lineTo(split + (W - split) * 0.45, H * mh * 0.5); g.lineTo(split + (W - split) * 0.8, H * mh * 0.2); g.stroke();
-  g.fillStyle = '#3d8bff'; g.beginPath(); g.arc(split + (W - split) * 0.2, H * mh * 0.95, W * 0.022, 0, 7); g.fill();
-  if (light && !tall) { g.fillStyle = '#3a3f45'; g.beginPath(); g.roundRect(W * 0.1, H * 0.22, W * 0.1, H * 0.5, W * 0.035); g.fill(); g.fillStyle = '#9fb3c4'; g.fillRect(W * 0.112, H * 0.34, W * 0.076, H * 0.1); g.fillRect(W * 0.115, H * 0.58, W * 0.07, H * 0.06); }
-  else { g.fillStyle = glow; const n = tall ? 4 : 3; for (let i = 0; i < n; i++) { g.globalAlpha = 0.25 + 0.2 * (i % 2); if (tall) g.fillRect(W * (0.06 + i * 0.235), H * 0.68, W * 0.18, H * 0.12); else g.fillRect(W * 0.03, H * (0.08 + i * 0.3), W * 0.24, H * 0.22); } g.globalAlpha = 1; }
-  g.fillStyle = light ? '#c9d1d6' : '#1b2b36'; g.fillRect(0, H * 0.9, W, H * 0.1); g.fillStyle = light ? '#5b6770' : glow; g.globalAlpha = 0.7; for (let i = 0; i < 6; i++) g.fillRect(W * (0.2 + i * 0.11), H * 0.93, W * 0.04, H * 0.04); g.globalAlpha = 1;
-};
+/** Sets a speed readout made by show() to a whole number: each square is moved to its figure on the strip of ten, and the row is kept centred. */
+export function readout(o: THREE.Object3D, v: number) {
+  const s = String(v); o.children.forEach((c, i) => { c.visible = i < s.length; if (!c.visible) return; const uv = (c as THREE.Mesh).geometry.attributes.uv; for (let j = 0; j < 4; j++) uv.setX(j, (+s[i] + (j & 1)) / 10); uv.needsUpdate = true; c.position.z = (i - (s.length - 1) / 2) * o.userData.pitch; });
+}
+/** The instruments and the centre screen, each drawn in the car's own style (src/screens.ts). */
+const gauges = (w: number, h: number, k: Cockpit) => { const n = k.dials ?? 2; return show(w, h, CLUSTER[whose.get(k)!](k.glow, dialsAt(n).map((x) => ({ x, r: dialR(n, x) })), w / h)); };
+const screen = (w: number, h: number, k: Cockpit) => show(w, h, CENTRE[whose.get(k)!]);
 let comb: THREE.Texture | undefined;
 /** Honeycomb for a mesh strip of vents. */
 function honeycomb() {
@@ -179,10 +163,10 @@ export function cockpit(s: CarSpec, dashX: number, top: number): THREE.Object3D[
   if (k.hud) put(slab(0.004, 0.055, 0.13, new THREE.MeshStandardMaterial({ color: '#9fc3d6', transparent: true, opacity: 0.3, roughness: 0.1 })), dashX - 0.05, crest + 0.115, DZ, -0.35);
   if (k.cluster === 'joined') { // one slab from behind the wheel to the middle of the car
     const z0 = DZ + cw / 2 + 0.02, z1 = -sw / 2 - 0.02, glass = put(box(pad(0.03, Math.max(ch, sh) + 0.03, z0 - z1, 0.012), black), dashX - 0.17, crest + Math.max(ch, sh) / 2 + 0.005, (z0 + z1) / 2, -0.12, 0.06);
-    const a = gauges(cw, ch, k), b = lit(sw, sh, nav(k.screen.light, k.glow)); a.position.set(-0.017, 0, DZ - (z0 + z1) / 2); b.position.set(-0.017, 0, -(z0 + z1) / 2); glass.add(a, b);
+    const a = gauges(cw, ch, k), b = screen(sw, sh, k); a.position.set(-0.017, 0, DZ - (z0 + z1) / 2); b.position.set(-0.017, 0, -(z0 + z1) / 2); glass.add(a, b);
   } else if (k.screen.kind !== 'none') {
     const drop = k.screen.drop ?? 0, y = inset ? top - 0.1 - sh / 2 : k.screen.kind === 'portrait' ? top - 0.07 + sh * 0.2 : crest + sh / 2 + 0.012 - drop, x = inset ? fx(0.1 + sh / 2, 0) - 0.012 : k.screen.kind === 'portrait' ? fx(0.1, 0) - 0.03 : drop ? fx(drop) - 0.03 : dashX - 0.2, frame = put(box(pad(0.018, sh + 0.016, sw + 0.016, 0.008), black), x, y, k.screen.z ?? 0, inset ? 0 : -0.14, k.screen.yaw ?? 0);
-    const d = lit(sw, sh, nav(k.screen.light, k.glow)); d.position.x = -0.0095; frame.add(d); if (!inset && !drop && k.screen.kind === 'tablet') put(slab(0.03, 0.03, 0.06, black), x + 0.02, crest + 0.01, k.screen.z ?? 0); // its foot
+    const d = screen(sw, sh, k); d.position.x = -0.0095; frame.add(d); if (!inset && !drop && k.screen.kind === 'tablet') put(slab(0.03, 0.03, 0.06, black), x + 0.02, crest + 0.01, k.screen.z ?? 0); // its foot
   }
   // Steering wheel: the rim, spokes, switches and badge turn inside a raked mount that carries the stalks.
   const R = 0.182, mount = put(new THREE.Group(), dashX - 0.36, top - 0.045, DZ, -0.33), turn = new THREE.Group(); turn.name = 'steer'; mount.add(turn, box(new THREE.CylinderGeometry(0.035, 0.045, 0.2, 12).rotateZ(Math.PI / 2), black).translateX(0.1), box(pad(0.1, 0.09, 0.11, 0.03), black).translateX(0.07));
