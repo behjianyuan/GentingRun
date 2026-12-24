@@ -10,7 +10,7 @@ import { X70 } from './x70';
  * upright ones. The donor is stretched to the new car's published length, width, height and wheelbase, its cabin can be slid back
  * behind a longer bonnet and its tail stood upright, and it keeps the donor's windows, seams and sills. Each car then paints its own
  * face and tail, written in the donor's coordinates. The proportions are right; the fine surfacing is the donor's. No maker badges.
- * The MX-5, GR Supra and GR Yaris go further: their silhouettes are drawn by hand from side-on photographs (see cuts), with two-door sides.
+ * The MX-5, GR Supra, GR Yaris and Jetour T2 go further: their silhouettes are drawn by hand from side-on photographs (see cuts), with two-door sides.
  */
 const DONOR = { civic: [CIVIC, 'civic-rs'], hrv: [HRV, 'hrv'], x70: [X70, 'x70'] } as const;
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -26,19 +26,19 @@ interface Look {
    * lends each row its cross-section. sill is the height of the body's lower edge, roof how far the cabin narrows towards the top,
    * and side paints the windows and seams, on the surface.
    */
-  cuts?: number[][]; sill?: number; roof?: number; side?: (k: Sheet) => void; /** Door handle, [u, v]. */ handle?: number[];
+  cuts?: number[][]; sill?: number; roof?: number; side?: (k: Sheet) => void; /** Door handles, [u, v] each. */ handle?: number[][]; /** Below 1, the nose and tail are squarer seen from above. */ flat?: number;
 }
 /** Points on the surface, [u, v], as the side view and the top view take them. */
 const sp = (k: Sheet, uv: number[][]) => uv.map(([u, v, c]) => { const q = surface(k.rows, u, v); return [q[0], q[1], c ?? 0]; }), tp = (k: Sheet, uv: number[][]) => uv.map(([u, v, c]) => { const q = surface(k.rows, u, v); return [q[0], v ? q[2] : 0, c ?? 0]; });
 function drawn(o: Look, d: Design, from: CarSpec, s: CarSpec): Design {
   const cuts = o.cuts!, sill = o.sill ?? 0.2, rows: Row[] = d.rows.map((r, i) => {
     const [x, top, belt, wide = 1] = cuts[i], t0 = r[0][1], b0 = r[2][1], s0 = r[5][1], w0 = Math.max(...r.map((q) => q[2])), cabin = t0 - b0 > 0.15;
-    return r.map(([px, py, pz], j): P3 => [x + px - r[0][0], py >= b0 ? belt + ((py - b0) * (top - belt)) / Math.max(t0 - b0, 0.01) : sill + ((py - s0) * (belt - sill)) / Math.max(b0 - s0, 0.01), ((pz * wide * s.w) / 2 / 0.899) * (w0 > 0.88 ? 0.899 / w0 : 1) * (cabin && j < 2 ? o.roof ?? 1 : 1)]);
+    return r.map(([px, py, pz], j): P3 => [x + (px - r[0][0]) * (i < 5 || i > d.tail + 1 ? o.flat ?? 1 : 1), py >= b0 ? belt + ((py - b0) * (top - belt)) / Math.max(t0 - b0, 0.01) : sill + ((py - s0) * (belt - sill)) / Math.max(b0 - s0, 0.01), ((pz * wide * s.w) / 2 / 0.899) * (w0 > 0.88 ? 0.899 / w0 : 1) * (cabin && j < 2 ? o.roof ?? 1 : 1)]);
   });
   const xs = rows.map((r) => r[0][0]), noseX = Math.max(...xs), tailX = Math.min(...xs), R = tyreRadius(s.tyre), at = (u: number, v: number) => surface(rows, u, v), W = ([x, y, z]: P3): P3 => [(x * (x > 0 ? noseX / d.noseX : tailX / d.tailX)), (y * s.h) / from.h, (z * s.w) / from.w];
-  const [hx, hy, hz] = at(o.handle![0], o.handle![1]), [mx, my, mz] = at(7.75, 2), fin = at(12.6, 0);
+  const [mx, my, mz] = at(7.75, 2), fin = at(12.6, 0);
   return {
-    key: o.id, rows, tail: d.tail, tailX, noseX, arch: R + 0.048, rim: o.rim, trim: o.trim ?? 'paint', pipes: o.pipes ?? 0, onePipe: o.onePipe, handles: [{ x: hx, y: hy, z: hz }], mirror: [mx, my + 0.05, mz + 0.06], fin,
+    key: o.id, rows, tail: d.tail, tailX, noseX, arch: R + 0.048, rim: o.rim, trim: o.trim ?? 'paint', pipes: o.pipes ?? 0, onePipe: o.onePipe, handles: o.handle!.map(([u, v]) => { const [x, y, z] = at(u, v); return { x, y, z }; }), mirror: [mx, my + 0.05, mz + 0.06], fin,
     parts: o.parts && (() => ({ parts: o.parts!(W, s), glow: [] })), paint: (k) => { o.side!(k); k.warp = W; o.face(k); k.warp = undefined; },
   };
 }
@@ -95,6 +95,19 @@ const coupe = (k: Sheet, a: number, b: number, c: number, p: number, d0: number,
   k.stroke('side', sp(k, [[7.05, 2.03], [5.6, 2.08], [4.4, 2.05]]), seam, 2.5); k.stroke('side', sp(k, [[5, 2.75], [8, 2.7], [12, 2.7], [16, 2.75]]), 'rgba(30,40,50,.12)', 5);
   k.glass('top', tp(k, [[7.12, 0, 1], [7.16, 0.6], [7.4, 0.98, 1], [8.2, 0.99], [8.86, 0.97, 1], [8.92, 0.5], [8.94, 0, 1]])); k.fill(k.g, 'top', tp(k, [[7.0, 0, 1], [7.04, 0.6], [7.3, 1.02, 1], [7.4, 0.98, 1], [7.16, 0.6], [7.12, 0, 1]]), '#08090a');
 };
+/** The screen in a tailgate, given as its right half on the surface. */
+const rearGlass = (k: Sheet, uv: number[][]) => { const half = uv.map(([u, v, c]) => { const q = surface(k.rows, u, v); return [q[2], q[1], c ?? 0]; }); k.glass('rear', [...half, ...half.slice(1, -1).reverse().map(([z, y, c]) => [-z, y, c])]); };
+/**
+ * The sides of a square four-door: upright windows in one black band with pillars at b and c, two doors from d0 to d1 with the
+ * second ending over the rear wheel, black sills, bumpers and wheel surrounds. ax, hub and arch place the wheels.
+ */
+const wagon = (k: Sheet, b: number, c: number, d0: number, d1: number, ax: number, hub: number, arch: number) => {
+  const day = [[7.75, 1.94, 1], [14.75, 1.94, 1], [14.8, 1.17, 1], [9.0, 1.15, 1], [8.45, 1.45]]; k.fill(k.g, 'side', sp(k, day), black, [black, 14]); k.glass('side', sp(k, [[7.75, 1.94, 1], [b - 0.07, 1.94, 1], [b - 0.07, 1.16, 1], [9.0, 1.15, 1], [8.45, 1.45]])); for (const [u0, u1] of [[b + 0.07, c], [c + 0.75, 14.75]]) k.glass('side', sp(k, [[u0, 1.94, 1], [u1, 1.94, 1], [u1, 1.17, 1], [u0, 1.17, 1]]));
+  for (let i = 0; i < 6; i++) k.stroke('side', sp(k, [[c + 0.12, 1.3 + i * 0.1], [c + 0.62, 1.3 + i * 0.1]]), '#23272b', 3);
+  for (const u of [d0, b, d1]) k.stroke('side', sp(k, [[u, 1.98], [u, 3], [u, u === d1 ? 3.7 : 4.6]]), seam, 3); k.stroke('side', sp(k, [[d0, 4.6], [d1 - 1.2, 4.6]]), seam, 3); k.stroke('side', sp(k, [[7.0, 2.03], [5.5, 2.06], [3.4, 2.04]]), seam, 3);
+  k.matt('side', [[ax, 0.46, 1], [-ax, 0.46, 1], [-ax, 0.1, 1], [ax, 0.1, 1]]); k.matt('side', [[ax, 0.72, 1], [3, 0.72, 1], [3, 0.1, 1], [ax, 0.1, 1]]); k.matt('side', [[-ax, 0.72, 1], [-3, 0.72, 1], [-3, 0.1, 1], [-ax, 0.1, 1]]); k.surround(ax, hub, arch + 0.1);
+  k.glass('top', tp(k, [[7.12, 0, 1], [7.14, 0.6], [7.2, 1.0, 1], [8.86, 1.0, 1], [8.92, 0.5], [8.94, 0, 1]])); k.fill(k.g, 'top', tp(k, [[6.95, 0, 1], [6.97, 0.6], [7.05, 1.05, 1], [7.2, 1.0, 1], [7.14, 0.6], [7.12, 0, 1]]), '#08090a');
+};
 /** A panel or pane on the roof, in the top view: from row a to row b, out to v. */
 const lid = (k: Sheet, a: number, b: number, v: number) => tp(k, [[a, 0, 1], [a + 0.03, v * 0.6], [a + 0.12, v, 1], [b - 0.12, v, 1], [b - 0.03, v * 0.6], [b, 0, 1]]);
 const SLIM = [[3.1, 1.0, 1], [3.35, 1.7], [3.75, 2.25], [4.6, 2.5, 1], [3.8, 2.66], [3.1, 2.58, 1], [2.9, 2.05], [2.9, 1.3, 1]], SLIM_DRL = [[3.05, 1.2], [3.3, 1.75], [3.65, 2.2], [4.3, 2.46]];
@@ -131,17 +144,21 @@ const LOOKS: Look[] = [
     band(k, 'nose', 0.6, true); plate(k, 'nose', 0.5); k.fill(k.g, 'nose', [[-0.5, 0.42, 1], [0.5, 0.42, 1], [0.44, 0.3, 1], [-0.44, 0.3, 1]], '#9aa0a4');
     suvLamp(k, 1.16, 1.05, '#4d090d', 0); back(k, 'x70'); band(k, 'rear', 0.58, true);
   } },
-  ...['jetour-t2', 'jetour-t2-phev'].map((id): Look => ({ id, from: 'x70', clad: true, box: 0.42, square: 1, nose: 0.5, rim: 'star', parts: spareWheel, face: (k) => { // upright and square: a black slot of a grille, lamps with ring lights, tall tail lamps and the spare on the back door
+  ...['jetour-t2', 'jetour-t2-phev'].map((id): Look => ({ id, from: 'x70', clad: true, rim: 'star', parts: spareWheel, sill: 0.3, roof: 1.25, flat: 0.35, handle: [[10.2, 2.45], [12.0, 2.45]],
+    // A flat bonnet behind an upright nose, a level roof at full height and a tail that drops straight down, drawn from three-quarter photographs.
+    cuts: [[2.2, 0.33, 0.33], [2.26, 0.5, 0.5], [2.275, 0.8, 0.8], [2.265, 1.08, 1.09], [2.18, 1.14, 1.13], [1.85, 1.165, 1.15], [1.45, 1.185, 1.16], [1.08, 1.2, 1.165], [0.78, 1.5, 1.17], [0.52, 1.76, 1.175], [0.3, 1.795, 1.18],
+      [-0.3, 1.805, 1.18], [-0.95, 1.805, 1.18], [-1.5, 1.8, 1.18], [-1.95, 1.795, 1.18], [-2.24, 1.78, 1.18], [-2.3, 1.72, 1.175], [-2.315, 1.45, 1.16], [-2.32, 1.2, 1.12], [-2.32, 0.9, 0.88], [-2.32, 0.6, 0.6], [-2.27, 0.36, 0.36]],
+    side: (k) => { wagon(k, 10.65, 13.3, 7.3, 12.3, 1.4, 0.39, 0.44); rearGlass(k, [[16.1, 0, 1], [16.1, 1.3, 1], [17.9, 1.5, 1], [17.9, 0, 1]]); }, face: (k) => { // upright and square: a black slot of a grille, lamps with ring lights, tall tail lamps and the spare on the back door
     grille(k, sym([[0, 0.96], [0.6, 0.96, 1], [0.6, 0.8, 1], [0, 0.8]]), 'plain', ['#1b1e21', 6]); for (let i = -2; i <= 2; i++) k.fill(k.g, 'nose', [[i * 0.17 - 0.06, 0.92, 1], [i * 0.17 + 0.06, 0.92, 1], [i * 0.17 + 0.06, 0.84, 1], [i * 0.17 - 0.06, 0.84, 1]], '#3a4045');
     headlamp(k, [[3.25, 1.7, 1], [3.3, 2.3], [3.45, 2.8, 1], [2.75, 2.84, 1], [2.6, 2.3], [2.62, 1.7, 1]], [[3.15, 1.8], [3.2, 2.3], [3.3, 2.7]], 5); eyes(k, [[2.92, 2.2]], 15);
-    band(k, 'nose', 0.66, true); plate(k, 'nose', 0.52); k.fill(k.g, 'nose', [[-0.55, 0.4, 1], [0.55, 0.4, 1], [0.48, 0.27, 1], [-0.48, 0.27, 1]], '#9aa0a4'); k.fill(k.g, 'top', [[0.27, 0, 1], [0.27, 0.62, 1], [-1.78, 0.58, 1], [-1.78, 0, 1]], black);
+    band(k, 'nose', 0.66, true); plate(k, 'nose', 0.52); k.fill(k.g, 'nose', [[-0.55, 0.4, 1], [0.55, 0.4, 1], [0.48, 0.27, 1], [-0.48, 0.27, 1]], '#9aa0a4');
     tail(k, [[0.66, 1.2, 1], [0.78, 1.2, 1], [0.78, 0.88, 1], [0.66, 0.88, 1]], [[0.72, 1.17], [0.72, 1.03], [0.72, 0.91]], '#5d0b11', 15); back(k, 'x70'); band(k, 'rear', 0.6, true);
   } })),
   { id: 'x50', from: 'hrv', clad: true, rim: 'forge', pipes: 0.5, face: (k) => { // a broad grille, slim lamps and one light bar across the back
     grille(k, sym([[0, 0.89], [0.56, 0.885, 1], [0.66, 0.78, 1], [0.5, 0.56, 1], [0, 0.55]]), 'hex', ['#1b1e21', 6]); headlamp(k, SLIM, SLIM_DRL, 7); band(k, 'nose', 0.5, true); plate(k, 'nose', 0.6); both((s) => k.fill(k.g, 'nose', [[0.68 * s, 0.6, 1], [0.84 * s, 0.6, 1], [0.86 * s, 0.44, 1], [0.72 * s, 0.44, 1]], black));
     hatchLamp(k, 1.085, 1.0, '#5d0b11'); back(k, 'hrv'); band(k, 'rear', 0.6, true);
   } },
-  { id: 'mx5', from: 'civic', rim: 'tenDark', pipes: 0.45, sill: 0.17, roof: 0.84, handle: [11.0, 2.55],
+  { id: 'mx5', from: 'civic', rim: 'tenDark', pipes: 0.45, sill: 0.17, roof: 0.84, handle: [[11.0, 2.55]],
     // Long bonnet with the wings standing above it, the screen far back, a short roof and buttresses falling to a short tail.
     cuts: [[1.85, 0.19, 0.19], [1.91, 0.31, 0.31], [1.92, 0.43, 0.44], [1.88, 0.54, 0.55], [1.72, 0.63, 0.63], [1.42, 0.71, 0.72], [1.1, 0.755, 0.775], [0.47, 0.865, 0.83], [0.1, 1.05, 0.835], [-0.24, 1.19, 0.84], [-0.45, 1.23, 0.845], [-0.65, 1.235, 0.85],
       [-0.85, 1.215, 0.86], [-1.08, 1.13, 0.875], [-1.32, 1.02, 0.885], [-1.55, 0.93, 0.885], [-1.74, 0.885, 0.87], [-1.9, 0.865, 0.84], [-1.94, 0.77, 0.76], [-1.965, 0.64, 0.64], [-1.99, 0.52, 0.52], [-1.985, 0.37, 0.37], [-1.93, 0.18, 0.18]],
@@ -154,16 +171,16 @@ const LOOKS: Look[] = [
     grille(k, sym([[0, 0.52], [0.56, 0.52, 1], [0.68, 0.45, 1], [0.62, 0.262, 1], [0, 0.25]]), 'hex', [black, 7]); plate(k, 'nose', 0.4); k.fill(k.g, 'top', [[1.62, 0, 1], [1.62, 0.2, 1], [1.5, 0.18, 1], [1.5, 0, 1]], '#101214');
     k.fill(k.g, 'side', [[1.05, 0.27, 1], [-1.05, 0.27, 1], [-1.05, 0.1, 1], [1.05, 0.1, 1]], black); band(k, 'rear', 0.36); k.stroke('nose', [[-0.6, 0.24], [0.6, 0.24]], '#b5121b', 4); k.stroke('rear', [[-0.7, 0.36], [0.7, 0.36]], '#b5121b', 3);
   } },
-  { id: 'gr-yaris', from: 'hrv', rim: 'tenDark', pipes: 0.5, sill: 0.21, roof: 0.9, handle: [10.75, 2.6],
+  { id: 'gr-yaris', from: 'hrv', rim: 'tenDark', pipes: 0.5, sill: 0.21, roof: 0.9, handle: [[10.75, 2.6]],
     // Three doors: a short nose, a roof that falls away behind the driver to a spoiler, and a waist that kicks up over broad rear arches.
     cuts: [[2.04, 0.2, 0.2, 0.98], [2.1, 0.36, 0.36, 0.98], [2.11, 0.52, 0.53, 0.98], [2.07, 0.69, 0.7, 0.98], [1.92, 0.8, 0.8, 0.98], [1.66, 0.88, 0.87, 0.98], [1.36, 0.95, 0.93, 0.98], [1.0, 1.03, 0.99, 0.99], [0.62, 1.26, 1.0, 0.99], [0.32, 1.4, 1.01, 0.99], [0, 1.45, 1.02, 0.99], [-0.3, 1.455, 1.03, 0.99],
       [-0.65, 1.43, 1.05, 0.98], [-0.95, 1.39, 1.09], [-1.2, 1.35, 1.14], [-1.4, 1.315, 1.17], [-1.46, 1.28, 1.16], [-1.66, 1.12, 1.06], [-1.82, 1.0, 0.99], [-1.86, 0.8, 0.78], [-1.885, 0.56, 0.56], [-1.84, 0.28, 0.28]],
-    side: (k) => { coupe(k, 7.7, 13.4, 13.85, 11.15, 7.35, 11.25, 0.5); k.fill(k.g, 'top', lid(k, 9.02, 15.2, 0.93), '#0d1013'); const half = [[16.15, 0], [16.2, 0.8], [16.5, 1.25], [17.45, 1.3], [17.6, 0.7], [17.62, 0]].map(([u, v]) => { const q = surface(k.rows, u, v); return [q[2], q[1]]; }); k.glass('rear', [...half, ...half.slice(1, -1).reverse().map(([z, y]) => [-z, y])]); }, face: (k) => { // a huge black lower grille, brake ducts either side, lamps joined across the back
+    side: (k) => { coupe(k, 7.7, 13.4, 13.85, 11.15, 7.35, 11.25, 0.5); k.fill(k.g, 'top', lid(k, 9.02, 15.2, 0.93), '#0d1013'); rearGlass(k, [[16.15, 0], [16.2, 0.8], [16.5, 1.25], [17.45, 1.3], [17.6, 0.7], [17.62, 0]]); }, face: (k) => { // a huge black lower grille, brake ducts either side, lamps joined across the back
     grille(k, sym([[0, 0.76], [0.4, 0.76, 1], [0.62, 0.3, 1], [0, 0.27]]), 'hex', ['#1b1e21', 7]); headlamp(k, SLIM, SLIM_DRL, 6); eyes(k, [[3.25, 1.6], [3.4, 2.0]], 8); plate(k, 'nose', 0.42);
     both((s) => k.fill(k.g, 'nose', [[0.68 * s, 0.64, 1], [0.86 * s, 0.62, 1], [0.87 * s, 0.36, 1], [0.72 * s, 0.34, 1]], black)); 
     k.fill(k.g, 'rear', [[-0.5, 1.085, 1], [0.5, 1.085, 1], [0.5, 0.99, 1], [-0.5, 0.99, 1]], black); hatchLamp(k, 1.09, 0.985, '#5d0b11', 0.34); back(k, 'hrv'); band(k, 'rear', 0.5);
   } },
-  { id: 'supra', from: 'civic', rim: 'forge', pipes: 0.42, sill: 0.16, roof: 0.86, handle: [11.5, 2.55],
+  { id: 'supra', from: 'civic', rim: 'forge', pipes: 0.42, sill: 0.16, roof: 0.86, handle: [[11.5, 2.55]],
     // A long low nose, the cabin set right back over the rear wheels, and a roof that runs down into a kicked-up tail.
     cuts: [[2.12, 0.17, 0.17], [2.19, 0.3, 0.3], [2.205, 0.43, 0.44], [2.17, 0.56, 0.57], [2.02, 0.66, 0.66], [1.7, 0.76, 0.75], [1.25, 0.83, 0.8], [0.55, 0.915, 0.88], [0.12, 1.1, 0.885, 0.97], [-0.25, 1.235, 0.89, 0.97], [-0.48, 1.285, 0.9, 0.97], [-0.7, 1.294, 0.91, 0.97],
       [-0.98, 1.27, 0.93, 0.98], [-1.25, 1.21, 0.96], [-1.52, 1.12, 0.985], [-1.78, 1.04, 0.99], [-1.98, 0.995, 0.975], [-2.13, 1.0, 0.95], [-2.15, 0.88, 0.86], [-2.165, 0.72, 0.71], [-2.18, 0.56, 0.56], [-2.17, 0.38, 0.38], [-2.1, 0.17, 0.17]],
