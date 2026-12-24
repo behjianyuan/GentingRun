@@ -71,7 +71,7 @@ async function boot() {
   const begin = (s: number, dir: 1 | -1 = 1) => { startS = s; startDir = dir; time = driven = tolls = 0; rec = new Recorder(); runKey = bestKey(car.spec.id, s, dir); best = loadBest(runKey); timing = true; if (best) haunt(); arrived = dir < 0; home = dir > 0; from = net.upS(dir > 0 ? up : down, s); jump(s, dir); gate.reset(from); car.manual = car.geared && !!localStorage.getItem('manual'); notice = car.geared && !car.manual && /manual/.test(car.spec.boxName) ? 5 : 0; news = 'This car is a manual: press G to shift it yourself'; sound.start(); setState('drive'); (document.activeElement as HTMLElement | null)?.blur(); };
   const title = () => { jump(13600); car.vx = 12; setState('title'); };
   $('full').onclick = () => begin(40); $('summit').onclick = () => begin(gohtongS + 330); $('descend').onclick = () => begin(down.length - 70, -1); $('again').onclick = () => begin(startS, startDir); $('onward').onclick = () => { snap = true; setState('drive'); cam.fov = 60; (document.activeElement as HTMLElement | null)?.blur(); }; $('back').onclick = title;
-  input.onKey = (k) => { if (k === 'KeyT') setDaytime(DAYTIMES[(DAYTIMES.indexOf(daytime) + 1) % DAYTIMES.length]); if (k === 'KeyR' && state === 'drive') { const dir = car.path === down ? -1 : 1; car.place(car.s, undefined, dir); heading = dir; traffic.clearNear(car, 9); snap = true; } const radio = document.activeElement instanceof HTMLInputElement || all.open; if (state === 'title' && !radio && k === 'ArrowLeft') choose(pick - 1); if (state === 'title' && !radio && k === 'ArrowRight') choose(pick + 1); if (k === 'KeyM') sound.toggle(); if (state === 'drive' && car.geared) { if (k === 'KeyG') { car.manual = !car.manual; localStorage.setItem('manual', car.manual ? '1' : ''); notice = 4; news = car.manual ? 'Manual shifting: E up, Q down' : 'Automatic shifting'; } if (k === 'KeyE') car.shiftBy(1); if (k === 'KeyQ') car.shiftBy(-1); } if (k === 'Escape' && state !== 'title') title(); };
+  input.onKey = (k) => { if (k === 'KeyT') setDaytime(DAYTIMES[(DAYTIMES.indexOf(daytime) + 1) % DAYTIMES.length]); if (k === 'KeyR' && state === 'drive') { const dir = car.path === down ? -1 : 1; car.place(car.s, undefined, dir); heading = dir; traffic.clearNear(car, 9); snap = true; } const radio = document.activeElement instanceof HTMLInputElement || all.open; if (state === 'title' && !radio && k === 'ArrowLeft') choose(pick - 1); if (state === 'title' && !radio && k === 'ArrowRight') choose(pick + 1); if (k === 'KeyM') sound.toggle(); if (k === 'KeyC' && state === 'drive') { inside = !inside; snap = true; } if (state === 'drive' && car.geared) { if (k === 'KeyG') { car.manual = !car.manual; localStorage.setItem('manual', car.manual ? '1' : ''); notice = 4; news = car.manual ? 'Manual shifting: E up, Q down' : 'Automatic shifting'; } if (k === 'KeyE') car.shiftBy(1); if (k === 'KeyQ') car.shiftBy(-1); } if (k === 'Escape' && state !== 'title') title(); };
 
   // Route line in the corner, north up.
   const box = (() => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of [up, down]) for (let i = 0; i < p.n; i++) { a = Math.min(a, p.x(i)); b = Math.max(b, p.x(i)); c = Math.min(c, p.z(i)); d = Math.max(d, p.z(i)); } return { a, b, c, d }; })();
@@ -94,6 +94,7 @@ async function boot() {
   // Reaching the top is rewarded with a slow aerial pass of First World Hotel.
   const hotel = new THREE.Vector3(1604, 1735, -3890);
   const eye = new THREE.Vector3(), look = new THREE.Vector3(), tmp = new THREE.Vector3(), focus = new THREE.Vector3();
+  let inside = false;
   const camera = (dt: number) => {
     const along = Math.cos(angDiff(car.psi, car.path.at(car.s).psi)), slope = car.grade * along, v = Math.abs(car.vx);
     if (state === 'end') {
@@ -105,6 +106,10 @@ async function boot() {
       const k = car.psi + 0.62, d = 6.6;
       tmp.set(car.x + Math.cos(k) * d, car.y + 2.1 + slope * d * Math.cos(k - car.psi) - 0.6, car.z + Math.sin(k) * d);
       look.set(car.x, car.y + 0.8, car.z); eye.lerp(tmp, snap ? 1 : 1 - Math.exp(-dt * 9));
+    } else if (inside) {
+      // From the driver's seat, on the right: the view turns with the car itself, with no lag.
+      const lx = car.spec.wb / 2 - (car.spec.cab ?? 0) - 1.56, fx = Math.cos(car.psi), fz = Math.sin(car.psi); camYaw = car.psi;
+      eye.set(car.x + fx * lx - fz * 0.37, car.y + car.spec.h - 0.23 + slope * lx, car.z + fz * lx + fx * 0.37); look.set(eye.x + fx * 10, eye.y + slope * 10 - 0.75, eye.z + fz * 10);
     } else {
       camYaw = snap ? car.psi : camYaw + angDiff(car.psi, camYaw) * (1 - Math.exp(-dt * (3.2 + v * 0.12)));
       const d = (5.3 + Math.max(0, 1.1 - cam.aspect) * 4) + v * 0.045 + car.ax * 0.06, cx = Math.cos(camYaw), cz = Math.sin(camYaw);
@@ -112,7 +117,7 @@ async function boot() {
       look.set(car.x + cx * 7, car.y + 1.05 + slope * 7, car.z + cz * 7);
     }
     shake = Math.max(shake * Math.exp(-dt * 7), Math.min(0.22, car.impact * 0.05)); cam.position.copy(eye); cam.position.y = Math.max(cam.position.y + (Math.random() - 0.5) * shake, ground.at(eye.x, eye.z).y + 0.9); cam.position.x += (Math.random() - 0.5) * shake;
-    cam.lookAt(look); const f = 60 + v * 0.42; if (Math.abs(f - cam.fov) > 0.05) { cam.fov = f; cam.updateProjectionMatrix(); } snap = false; return along;
+    cam.lookAt(look); const seat = inside && state === 'drive', f = seat ? 68 : 60 + v * 0.42, near = seat ? 0.12 : 0.3; if (Math.abs(f - cam.fov) > 0.05 || cam.near !== near) { cam.fov = f; cam.near = near; cam.updateProjectionMatrix(); } snap = false; return along;
   };
 
   // Yellow bars seen in Street View about 3.6 km and 10 km up; the red ones are before the roundabout.
@@ -139,7 +144,7 @@ async function boot() {
     slow = raw > 0.024 && raw < 0.2 ? slow + raw : Math.max(0, slow - raw * 2); if (slow > 2.5 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.82); slow = 0; resize(); }
     requestAnimationFrame(frame);
   };
-  if (import.meta.env.DEV) Object.assign(window, { game: { setWeather, traffic, cars, setLevel, data, gate, strips, get struck() { return struck; }, setDaytime, model, ground, down, net, get heading() { return heading; }, get state() { return state; }, get car() { return car; }, choose, world, renderer, cam, tick, begin, jump, up, set auto(v: boolean) { auto = v; }, get ratio() { return ratio; }, render: () => renderer.render(world.scene, cam) } });
+  if (import.meta.env.DEV) Object.assign(window, { game: { set inside(v: boolean) { inside = v; }, setWeather, traffic, cars, setLevel, data, gate, strips, get struck() { return struck; }, setDaytime, model, ground, down, net, get heading() { return heading; }, get state() { return state; }, get car() { return car; }, choose, world, renderer, cam, tick, begin, jump, up, set auto(v: boolean) { auto = v; }, get ratio() { return ratio; }, render: () => renderer.render(world.scene, cam) } });
   const wanted = localStorage.getItem('daytime') as Daytime; const flow = localStorage.getItem('traffic') as Level; if (flow in LEVELS) level = flow; choose(pick); setLevel(level); setDaytime(DAYTIMES.includes(wanted) ? wanted : 'day'); const sky = localStorage.getItem('weather') as Weather; setWeather(sky in WEATHER ? sky : 'clear'); title(); world.fog.density = 0.0015; ($('full') as HTMLButtonElement).disabled = ($('summit') as HTMLButtonElement).disabled = ($('descend') as HTMLButtonElement).disabled = false; requestAnimationFrame(frame);
 }
 boot().catch((e) => { console.error(e); $('lede').textContent = 'The game could not start. Check that your browser has WebGL (hardware acceleration) turned on, then reload.'; });
