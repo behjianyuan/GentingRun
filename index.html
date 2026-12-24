@@ -35,11 +35,11 @@
   <fieldset id="sky" class="seg"><legend>Weather</legend>
     <label><input type="radio" name="weather" value="clear" checked /><span>Clear</span></label><label><input type="radio" name="weather" value="mist" /><span>Mist</span></label><label><input type="radio" name="weather" value="rain" /><span>Rain</span></label>
   </fieldset></div>
-  <div class="starts"><button id="full" disabled><b>Genting Sempah</b><span>Full climb, 18 km</span></button><button id="summit" disabled><b>Gohtong Jaya</b><span>Steep half only, 9 km</span></button><button id="descend" disabled><b>From the top</b><span>Downhill, 17 km, no toll</span></button></div>
-  <p class="keys">Arrow keys or WASD to drive. Turn round or cross over wherever the divider opens. R puts you back on the road, T changes the time of day, M mutes, Esc returns here.</p>
+  <div class="starts"><button id="gombak" disabled><b>Plaza Tol Gombak</b><span>Highway and full climb, 36 km</span></button><button id="full" disabled><b>Genting Sempah</b><span>Full climb, 18 km</span></button><button id="summit" disabled><b>Gohtong Jaya</b><span>Steep half only, 9 km</span></button><button id="descend" disabled><b>From the top</b><span>Downhill, 34 km to Gombak</span></button></div>
+  <p class="keys">Arrow keys or WASD to drive. Turn round or cross over wherever the divider opens. G lets you shift gears yourself (E up, Q down). R puts you back on the road, T changes the time of day, M mutes, Esc returns here.</p>
   <p class="credit">Road and buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Elevation: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a>.</p>
 </main>
-<section id="end"><h2>You made it to the top</h2><p id="result"></p><div class="starts"><button id="onward"><b>Keep driving</b><span>The road loops back down</span></button><button id="again"><b>Drive again</b><span>Same start</span></button><button id="back"><b>Change start</b><span>Back to the title</span></button></div></section>
+<section id="end"><h2 id="endtitle">You made it to the top</h2><p id="result"></p><div class="starts"><button id="onward"><b>Keep driving</b><span id="onwardhint">The road loops back down</span></button><button id="again"><b>Drive again</b><span>Same start</span></button><button id="back"><b>Change start</b><span>Back to the title</span></button></div></section>
 <dialog id="garage" aria-label="Choose your car"></dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>

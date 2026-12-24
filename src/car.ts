@@ -23,6 +23,15 @@ export class Car {
   x = 0; y = 0; z = 0; psi = 0; vx = 0; vy = 0; r = 0;
   s = 0; lat = 0; grade = 0; steer = 0; ax = 0; ay = 0;
   /** Share of its dry grip the road gives: below 1 in the wet. */ grip = 1;
+  /** The driver picks the gears of a geared box (shiftBy); it still drops to first when the car stops. */ manual = false;
+  /** True where there are gears to pick: not a CVT or a single-speed electric drive. */
+  get geared() { return this.spec.box === 'auto' || this.spec.box === 'dct'; }
+  /** One gear up or down by hand. Refused between gears, past either end, or where the lower gear would over-rev the engine. */
+  shiftBy(d: 1 | -1) {
+    const c = this.spec, to = this.gear + d, revs = (Math.abs(this.vx) / this.rw) * 9.549 * (c.gears[to - 1] ?? 0) * c.final;
+    if (!this.manual || !this.geared || this.reverse || this.shift > 0 || to < 1 || to > c.gears.length || revs > c.redline + 300) return false;
+    this.gear = to; this.sinceShift = 0; this.shift = c.box === 'dct' ? 0.08 : 0.22; return true;
+  }
   gear = 1; rpm = IDLE; reverse = false; slip = 0; throttle = 0; braking = false; impact = 0;
   /** Distance of a closed toll barrier, if there is one ahead. */
   gate: number | null = null;
@@ -81,7 +90,7 @@ export class Car {
     }
     const g = c.gears, n = this.gear, now = wheel * g[n - 1] * c.final;
     this.rpm += (clamp(now, IDLE + pedal * 1500 * clamp(1 - now / 3200, 0, 1), c.redline + 50) - this.rpm) * Math.min(1, dt * 14);
-    if (this.sinceShift > 0.6) {
+    if (this.manual) { if (Math.abs(this.vx) < 0.5) this.gear = 1; } else if (this.sinceShift > 0.6) {
       const up = Math.min(c.redline - 250, 1900 + th * (c.redline - 2150) + Math.max(0, this.grade * this.dir) * 9000); // holds low gears on the climb
       const t = c.box === 'dct' ? 0.08 : 0.2, down = Math.min(up, 1900 + pedal * (c.redline - 2150)) * 0.86; // going down a gear answers the pedal itself
       if (n < g.length && now > up) { this.gear++; this.sinceShift = 0; this.shift = t; }
@@ -117,7 +126,7 @@ export class Car {
     const { turbo, hybrid } = this.spec; let puff = 1, hp = this.spec.hp;
     if (turbo) { this.boost += (th - this.boost) * Math.min(1, dt / (turbo * (this.rpm < this.spec.nmFrom + 400 ? 1.7 : 1))); puff = 0.5 + 0.5 * Math.min(1, this.boost / Math.max(th, 0.05)); }
     if (hybrid) hp = hybrid.engine + (hp - hybrid.engine) * Math.min(1, this.soc / 0.12);
-    let drive = this.shift > 0 ? 0 : (th * puff * torque(this.spec, engine, hp) * ratio * eff) / this.rw;
+    let drive = this.shift > 0 || (this.manual && this.geared && !this.reverse && this.rpm >= this.spec.redline) ? 0 : (th * puff * torque(this.spec, engine, hp) * ratio * eff) / this.rw;
     drive *= clamp((this.vmax - this.vx) * 1.2, 0, 1);
     if (th < 0.05 && v > 2) drive -= (0.006 * this.rpm * Math.min(ratio, 14)) / this.rw; // engine braking
     if (this.reverse) drive = -drive;

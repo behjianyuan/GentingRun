@@ -42,3 +42,12 @@ describe('Honda Civic', () => {
     const low = c.soc; run(c, 6, { throttle: 0, brake: 0.6, steer: 0 }); expect(c.soc).toBeGreaterThan(low + 0.05);
   });
 });
+describe('manual shifting', () => {
+  it('holds the gear you chose against the limiter, and refuses a downshift that would over-rev', () => {
+    const c = new Car(flat, spec('civic-type-r')); c.place(4, 0); c.manual = true; for (let t = 0; t < 12; t += 1 / 60) c.update(1 / 60, { throttle: 1, brake: 0, steer: 0 });
+    expect(c.gear).toBe(1); expect(c.rpm).toBeLessThan(c.spec.redline + 60); const v1 = c.kmh; // flat out in first: stuck at the limiter
+    expect(c.shiftBy(1)).toBe(true); for (let t = 0; t < 6; t += 1 / 60) c.update(1 / 60, { throttle: 1, brake: 0, steer: 0 }); expect(c.gear).toBe(2); expect(c.kmh).toBeGreaterThan(v1 + 20);
+    expect(c.shiftBy(-1)).toBe(false); expect(c.gear).toBe(2); // first would spin the engine far past its limit
+    c.manual = false; for (let t = 0; t < 6; t += 1 / 60) c.update(1 / 60, { throttle: 1, brake: 0, steer: 0 }); expect(c.gear).toBeGreaterThan(2); // the automatic takes over again
+  });
+});

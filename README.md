@@ -23,7 +23,7 @@ npm run dev
 | Brake, then reverse | S or Down | Brake, right side |
 | Steer | A, D or Left, Right | Arrow buttons, left side |
 
-Drive either road, either way. The divider opens about every 600 m for crossing over or turning round, and the two roads join at the top and bottom, so the drive never has to end. The toll is on the way up only. R puts the car back on the road, M mutes, Esc returns to the menu.
+Drive either road, either way. The divider opens about every 600 m for crossing over or turning round, and the two roads join at the top and bottom, so the drive never has to end. The toll is on the way up only. G switches a car with gears to manual shifting (E up, Q down; keyboard only), R puts the car back on the road, M mutes, Esc returns to the menu.
 
 ## How it works
 
