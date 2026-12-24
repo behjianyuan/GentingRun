@@ -17,7 +17,7 @@ const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(
 interface Look {
   id: string; from: keyof typeof DONOR; /** Black sills and wheel surrounds. */ clad?: boolean; /** Keep the donor's own face and tail. */ full?: boolean;
   /** Metres the top of the tail is pushed out to stand it upright, and the front overhang's share of both overhangs. The cabin slides back by the spec's cab. */
-  box?: number; nose?: number; /** Metres the line from roof to tail is raised, for a liftback made from a saloon. */ lift?: number; /** 0 to 1: how far the nose is raised and the windscreen stood up, for a square-cut body. */ square?: number;
+  box?: number; nose?: number; /** 0 to 1: how far the nose is raised and the windscreen stood up, for a square-cut body. */ square?: number;
   face: (k: Sheet) => void; rim: Design['rim']; trim?: Design['trim']; pipes?: number; onePipe?: boolean; handles?: number; spoiler?: boolean;
   parts?: (M: (p: P3) => P3, s: CarSpec) => THREE.Object3D[];
   /**
@@ -39,7 +39,7 @@ function drawn(o: Look, d: Design, from: CarSpec, s: CarSpec): Design {
   const [mx, my, mz] = at(7.75, 2), fin = at(12.6, 0);
   return {
     key: o.id, rows, tail: d.tail, tailX, noseX, arch: R + 0.048, rim: o.rim, trim: o.trim ?? 'paint', pipes: o.pipes ?? 0, onePipe: o.onePipe, handles: o.handle!.map(([u, v]) => { const [x, y, z] = at(u, v); return { x, y, z }; }), mirror: [mx, my + 0.05, mz + 0.06], fin,
-    parts: o.parts && (() => ({ parts: o.parts!(W, s), glow: [] })), paint: (k) => { o.side!(k); k.warp = W; o.face(k); k.warp = undefined; },
+    parts: o.parts && (() => ({ parts: o.parts!(W, s), glow: [] })), paint: (k) => { o.side!(k); k.warp = W; if (o.full) { k.faceOnly = true; d.paint(k, rows); k.faceOnly = false; } o.face(k); k.warp = undefined; },
   };
 }
 function derive(o: Look): Design {
@@ -48,7 +48,6 @@ function derive(o: Look): Design {
   const M = ([x, y, z]: P3): P3 => {
     if (s.cab) x -= s.cab * S(d.noseX - 0.3, xa - 0.4, x) * S(d.tailX + 0.15, -xa + 0.2, x);
     if (o.square) { y += o.square * 0.13 * S(0.6, 0.95, y) * S(1.4, 2.15, x); x += o.square * 0.14 * S(1.2, 1.6, y) * S(-0.3, 0.7, x); }
-    if (o.lift) y += o.lift * S(-1.35, -2.0, x) * S(0.95, 1.03, y);
     if (o.box) x = Math.max(d.tailX + 0.04, x - o.box * S(0.95, 1.45, y) * S(-xa + 0.5, -xa - 0.3, x));
     return [x > xa ? s.wb / 2 + ((x - xa) * fo) / fo0 : x < -xa ? -s.wb / 2 + ((x + xa) * ro) / ro0 : (x * s.wb) / from.wb, (y * s.h) / from.h, (z * s.w) / from.w];
   };
@@ -202,7 +201,11 @@ const LOOKS: Look[] = [
     grille(k, sym([[0, 0.56], [0.34, 0.55], [0.46, 0.44], [0.34, 0.33], [0, 0.31]]), 'hex'); plate(k, 'nose', 0.39); both((s) => k.fill(k.g, 'nose', [[0.66 * s, 0.5, 1], [0.72 * s, 0.5, 1], [0.76 * s, 0.3, 1], [0.68 * s, 0.3, 1]], black));
     tail(k, [[17.5, 1.3], [17.35, 1.8], [17.6, 2.3], [18.1, 2.4], [18.4, 1.9], [18.2, 1.35]], [[17.6, 1.5], [17.55, 1.9], [17.8, 2.2]], '#5d0b11'); k.ring(18.0, 1.85, 0.036); back(k, 'civic'); band(k, 'rear', 0.3);
   } },
-  { id: 'civic-type-r', from: 'civic', full: true, lift: 0.13, rim: 'tenDark', trim: 'black', pipes: 0.11, parts: wing, face: (k) => { // the Civic's own face with a deeper intake, a bonnet vent, wider sills and a diffuser
+  { id: 'civic-type-r', from: 'civic', full: true, rim: 'tenDark', trim: 'black', pipes: 0.11, parts: wing, sill: 0.18, roof: 0.93, handle: [[9.9, 2.5], [12.0, 2.5]],
+    // A liftback: the Civic's nose and bonnet, then a roof that runs on past the rear doors and down a long hatch to a short high tail.
+    cuts: [[2.23, 0.19, 0.19], [2.29, 0.33, 0.33], [2.3, 0.48, 0.49], [2.27, 0.63, 0.64], [2.12, 0.72, 0.72], [1.82, 0.8, 0.79], [1.42, 0.865, 0.85], [0.98, 0.92, 0.9], [0.52, 1.17, 0.92], [0.14, 1.34, 0.93], [-0.2, 1.397, 0.94], [-0.55, 1.407, 0.95], [-0.95, 1.39, 0.96], [-1.3, 1.335, 0.975], [-1.62, 1.24, 0.99], [-1.9, 1.13, 1], [-2.08, 1.06, 0.995], [-2.22, 1.04, 0.97], [-2.26, 0.92, 0.9], [-2.28, 0.76, 0.74], [-2.295, 0.58, 0.58], [-2.29, 0.4, 0.4], [-2.23, 0.19, 0.19]],
+    side: (k) => { saloon(k, 7.7, 10.2, 13.3, 14.0, 7.35, 12.5); k.glass('top', lid(k, 13.3, 16.2, 0.85)); k.stroke('top', lid(k, 13.15, 16.6, 0.95), seam, 3); }, face: (k) => {
+    k.wrap(k.g, [[18.0, 0], [18.0, 0.9]], '', ['rear'], ['#5a0c12', 9], true); // the strip joining the hatchback's lamps // the Civic's own face with a deeper intake, a bonnet vent, wider sills and a diffuser
     grille(k, sym([[0, 0.52], [0.56, 0.52, 1], [0.68, 0.45, 1], [0.62, 0.262, 1], [0, 0.25]]), 'hex', [black, 7]); plate(k, 'nose', 0.4); k.fill(k.g, 'top', [[1.62, 0, 1], [1.62, 0.2, 1], [1.5, 0.18, 1], [1.5, 0, 1]], '#101214');
     k.fill(k.g, 'side', [[1.05, 0.27, 1], [-1.05, 0.27, 1], [-1.05, 0.1, 1], [1.05, 0.1, 1]], black); band(k, 'rear', 0.36); k.stroke('nose', [[-0.6, 0.24], [0.6, 0.24]], '#b5121b', 4); k.stroke('rear', [[-0.7, 0.36], [0.7, 0.36]], '#b5121b', 3);
   } },

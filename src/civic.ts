@@ -29,6 +29,7 @@ const ROWS: Row[] = [
 const seam = 'rgba(40,44,48,.8)', soft = 'rgba(30,40,50,.13)', black = '#0a0b0c';
 function paint(k: Sheet) {
   const { g, e, fill, stroke, wrap, glass } = k, both = (f: (s: number) => void) => { f(1); f(-1); };
+  if (!k.faceOnly) {
   // Long side windows in black frames, ending in a sharp rear point.
   const day = [[0.8, 0.958, 1], [0.3, 0.97], [-0.27, 0.984], [-0.8, 0.997], [-1.22, 1.006], [-1.4, 1.04], [-1.575, 1.066, 1], [-1.41, 1.142], [-1.04, 1.266], [-0.7, 1.324], [-0.33, 1.342], [0.05, 1.322], [0.3, 1.262], [0.53, 1.145], [0.69, 1.035]];
   fill(g, 'side', day, black, [black, 10]); glass('side', day); fill(g, 'side', [[-0.27, 0.984, 1], [-0.355, 0.986, 1], [-0.375, 1.343, 1], [-0.25, 1.343, 1], [-0.19, 1.15]], '#030404'); stroke('side', [[-0.275, 0.985], [-0.315, 1.34]], '#24282c', 2); stroke('side', [[-1.19, 1.01], [-1.05, 1.15], [-1.0, 1.275]], '#15181a', 11); stroke('side', [[0.59, 0.965], [0.52, 1.14]], '#15181a', 7);
@@ -39,7 +40,7 @@ function paint(k: Sheet) {
   // Wraparound windscreen, rear screen, wide bonnet and roof channels.
   glass('top', [[1.045, 0, 1], [1.03, 0.3], [0.94, 0.612, 1], [0.53, 0.58], [0.205, 0.542, 1], [0.265, 0.25], [0.28, 0, 1]]); fill(g, 'top', [[1.09, 0, 1], [1.075, 0.3], [0.975, 0.645, 1], [0.93, 0.625, 1], [1.015, 0.3], [1.03, 0, 1]], '#08090a');
   glass('top', [[-1.22, 0, 1], [-1.205, 0.3], [-1.17, 0.5, 1], [-1.45, 0.508], [-1.7, 0.525, 1], [-1.78, 0.25], [-1.79, 0, 1]]); stroke('top', [[-1.83, 0], [-1.8, 0.3], [-1.74, 0.54], [-2.15, 0.525]], seam, 3); stroke('top', [[0.18, 0.55], [-0.5, 0.532], [-1.18, 0.525]], 'rgba(30,36,40,.6)', 3); stroke('top', [[2.17, 0], [2.13, 0.3], [2.02, 0.45]], seam, 3); stroke('top', [[2.0, 0.3], [1.5, 0.4], [1.05, 0.5]], soft, 5);
-
+  }
   if (k.plain) return; // a body shaped from this one paints its own face and tail
   // Nose: slim honeycomb slot between angular lamps, and a deep framed intake.
   const slot = [[-0.44, 0.655, 1], [-0.33, 0.69, 1], [0, 0.695], [0.33, 0.69, 1], [0.44, 0.655, 1], [0.3, 0.578, 1], [0, 0.572], [-0.3, 0.578, 1]]; fill(g, 'nose', slot, black); k.mesh('nose', slot, 0.075, 0.022, '#3d4347');

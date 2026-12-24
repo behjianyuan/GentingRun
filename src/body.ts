@@ -59,7 +59,7 @@ export class Sheet {
     if (closed) c.closePath();
   }
   /** Set while a body shaped from another one is painted with that donor's artwork: takes the donor's coordinates to this body's. */
-  warp?: (p: P3) => P3; /** The donor then leaves out its own face and tail, */ plain = false; /** and, for a body without it, its black cladding. */ bare = false;
+  warp?: (p: P3) => P3; /** The donor then leaves out its own face and tail, */ plain = false; /** Or leaves out everything but them, for a body that draws its own sides. */ faceOnly = false; /** and, for a body without it, its black cladding. */ bare = false;
   at(view: View, a: number, b: number) { let p: P3 = view === 'side' ? [a, b, 0] : view === 'top' ? [a, 9, b] : [view === 'nose' ? 9 : -9, b, a]; if (this.warp) p = this.warp(p); return place(view, p); }
   /** Shapes that reach the centre line of the top view run a little past it, so no bare paint shows along the join. */
   private pts(view: View, p: number[][]) { return p.map((q) => { const [x, y] = this.at(view, q[0], q[1]); return [x, view === 'top' && !q[1] ? y - 14 : y, q[2] ?? 0]; }); }
