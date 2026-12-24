@@ -4,6 +4,7 @@ import { PNG } from 'pngjs';
 import { tileX, tileY, toXZ, toLatLon } from './geo.mjs';
 const cache = new URL('./cache/', import.meta.url), outDir = new URL('../public/data/', import.meta.url);
 const osm = JSON.parse(await readFile(new URL('osm.json', cache), 'utf8'));
+{ const have = new Set(osm.elements.map((e) => e.id)); for (const e of JSON.parse(await readFile(new URL('karak.json', cache), 'utf8')).elements) if (e.type === 'way' && !have.has(e.id)) osm.elements.push(e); } // the highway down to Gombak
 const bld = { elements: [] };
 for (const f of ['gohtong.json', 'permai.json', 'top.json']) {
   const { elements } = JSON.parse(await readFile(new URL(f, cache), 'utf8'));
@@ -40,9 +41,9 @@ function dem(x, z) {
 // ---------- routing on the one-way road graph ----------
 const nodes = new Map(), key = (p) => `${p.lat.toFixed(7)},${p.lon.toFixed(7)}`;
 const node = (p) => { const k = key(p); if (!nodes.has(k)) nodes.set(k, { k, p: toXZ(p.lat, p.lon), out: [] }); return nodes.get(k); };
-const main = /Genting Sempah - Genting|Goh Tong|Bulatan Gohtong/;
+const main = /Genting Sempah - Genting|Goh Tong|Bulatan Gohtong|Karak/, tunnels = [];
 for (const w of osm.elements) {
-  const pen = main.test(w.tags.name ?? '') ? 1 : 6, ow = w.tags.oneway;
+  const pen = main.test(w.tags.name ?? '') ? 1 : 6, ow = w.tags.oneway; if (w.tags.tunnel) tunnels.push(...resample(w.geometry.map((g) => toXZ(g.lat, g.lon)), 10));
   for (let i = 1; i < w.geometry.length; i++) {
     const a = node(w.geometry[i - 1]), b = node(w.geometry[i]);
     const c = Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]) * pen;
@@ -84,10 +85,13 @@ function build(pts) {
   let p = resample(pts, STEP);
   const xs = smooth(p.map((q) => q[0]), 1.8), zs = smooth(p.map((q) => q[1]), 1.8);
   p = resample(xs.map((x, i) => [x, zs[i]]), STEP);
-  // Junction corners are sharper than a car would drive: relax anything tighter than MIN_R.
+  return relax(p, MIN_R, 2);
+}
+// Junction corners are sharper than a car would drive: relax anything tighter than `minR`, from sample `from` on.
+function relax(p, minR, from) {
   for (let it = 0; it < 40; it++) {
     const w = new Float64Array(p.length); let any = false;
-    for (let i = 2; i < p.length - 2; i++) if (radius(p, i, 2) < MIN_R) { any = true; for (let k = -5; k <= 5; k++) if (p[i + k]) w[i + k] = Math.max(w[i + k], 1 - Math.abs(k) / 6); }
+    for (let i = from; i < p.length - 2; i++) if (radius(p, i, 2) < minR) { any = true; for (let k = -5; k <= 5; k++) if (p[i + k]) w[i + k] = Math.max(w[i + k], 1 - Math.abs(k) / 6); }
     if (!any) break;
     p = p.map((q, i) => (i && i < p.length - 1 && w[i] ? q.map((v, k) => v + ((p[i - 1][k] + p[i + 1][k]) / 2 - v) * 0.7 * w[i]) : q));
     p = resample(p, STEP);
@@ -107,9 +111,13 @@ function profile(p) {
   return smooth(y, 6);
 }
 
-const SUMMIT = (process.env.SUMMIT ?? '3.4240,101.7969').split(',').map(Number);
-let up = build(route([3.3512, 101.7836], SUMMIT));
-const down = build(route([3.4191, 101.7973], [3.3508, 101.7829])).reverse(); // stored uphill-wards
+// The climb as first mapped, to the junction by Highlands Hotel and on to the old finish. Scenery is placed by distance
+// along it, so it is built exactly as before and the ring is attached afterwards.
+let up = build(route([3.3512, 101.7836], [3.4240, 101.7969]));
+const TOP = [3.4191, 101.7973];
+const down = build(route(TOP, [3.3508, 101.7829])).reverse(); // stored uphill-wards
+/** Rounds off a corner in a run of points, most in the middle, leaving both ends where they are. */
+const soften = (J) => { const N = (J.length - 1) / 2; for (let it = 0; it < 60; it++) for (let i = 1; i < J.length - 1; i++) { const w = 0.5 * (1 - Math.abs(i - N) / (N + 1)); J[i] = J[i].map((v, k) => v + ((J[i - 1][k] + J[i + 1][k]) / 2 - v) * w); } return J; };
 // Toll node 346190916. The real plaza bulges to the left of the mapped line and the downhill road runs right beside it.
 const [tx, tz] = toXZ(3.3628387, 101.7750598); let ti = 0, td = 1e9;
 const findToll = () => { td = 1e9; up.forEach((p, i) => { const d = Math.hypot(p[0] - tx, p[1] - tz); if (d < td) { td = d; ti = i; } }); };
@@ -118,6 +126,15 @@ const extra = (i) => { const d = (i - ti) * STEP, t = Math.min(1, Math.max(0, d 
 {
   findToll(); const psi = up.map((_, i) => { const a = up[Math.max(0, i - 2)], b = up[Math.min(up.length - 1, i + 2)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); });
   up = resample(up.map(([x, z], i) => { const k = 6 * extra(i) / 13.6; return [x + Math.sin(psi[i]) * k, z - Math.cos(psi[i]) * k]; }), STEP); findToll();
+}
+// From that junction the real road is a one-way ring round the resort: up the west side, across the top past First World
+// and down the east side to the roundabout where the downhill road starts. The three points in between pin it to the ring.
+{
+  const ring = relax(build(route([3.421653, 101.792346], [3.422413, 101.791159], [3.426618, 101.793552], [3.423163, 101.798277], TOP)), 16, 2);
+  let K = 0, kd = 1e9; up.forEach((q, i) => { const d = Math.hypot(q[0] - ring[0][0], q[1] - ring[0][1]); if (d < kd) { kd = d; K = i; } });
+  up = [...up.slice(0, K), ...ring]; const N = 12; up.splice(K - N, 2 * N + 1, ...resample(soften(up.slice(K - N, K + N + 1)), STEP)); // the turn onto the ring, evenly spaced again
+  const M = 14, J = soften([...up.slice(-M - 1), ...down.slice(-M - 1, -1).reverse()]); // the two roads meet on the roundabout at an angle
+  up.splice(-M - 1, M + 1, ...resample(J.slice(0, M + 1), STEP)); down.splice(-M - 1, M + 1, ...resample(J.slice(M), STEP).reverse());
 }
 // Keep the two carriageways a full road width apart; where they genuinely merge the gap stays small and is hidden later.
 const nearestUp = (q) => { let bd = 1e9, bj = 0; for (let j = 0; j < up.length; j++) { const d = Math.hypot(up[j][0] - q[0], up[j][1] - q[1]); if (d < bd) { bd = d; bj = j; } } return [bd, bj]; };
@@ -139,8 +156,31 @@ const blended = downY.map((y, i) => {
 });
 const downYs = smooth(blended, 3);
 
+// ---------- the Karak highway below Genting Sempah ----------
+// The real descent forks at the bottom: right for the ramp onto the KL-bound highway. The downhill road used to carry on
+// round a 2.3 km loop east of the junction to reach the start of the climb; that stretch now runs down the ramp and the
+// highway instead (same number of samples, so every distance above the fork is unchanged). The rest is the foot of the
+// network: on to Plaza Tol Gombak, round a U-turn in front of the plaza (invented: the real plaza has none) and back up the
+// east-bound carriageway to Exit 803A and the start of the climb. Nothing east of the exit is built, so the highway
+// cannot be followed past it.
+const FORK = [3.350524, 101.782763], fk = toXZ(...FORK), ll = (q) => toLatLon(q[0], q[1]), CUT_BACK = 14; // samples dropped before the booths, so the turn sits just in front of the canopy
+let J = 0; for (let i = 0, b = 1e9; i < 1000; i++) { const d = Math.hypot(down[i][0] - fk[0], down[i][1] - fk[1]); if (d < b) { b = d; J = i; } }
+const W = build(route(FORK, [3.2419302, 101.7272266])), Wy = profile(W.slice(0, J + 80)), yJ = downYs[J];
+for (let i = 0; i < J; i++) { down[i] = W[J - i]; downYs[i] = Wy[J - i] + (yJ - Wy[0]) * Math.max(0, 1 - (J - i) / 100); }
+down.splice(J - 8, 17, ...soften(down.slice(J - 8, J + 9)));
+const west = W.slice(J, -CUT_BACK), east = build(route([3.2422107, 101.7270986], ll(up[0]))).slice(CUT_BACK);
+const A = west.at(-1), B = east[0], C = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], R = Math.hypot(A[0] - B[0], A[1] - B[1]) / 2, nrm = [(A[0] - C[0]) / R, (A[1] - C[1]) / R], fwd = [A[0] - west.at(-3)[0], A[1] - west.at(-3)[1]].map((v, _, a) => v / Math.hypot(...a));
+const arc = Array.from({ length: 11 }, (_, k) => { const t = ((k + 1) / 12) * Math.PI; return [C[0] + R * (Math.cos(t) * nrm[0] + Math.sin(t) * fwd[0]), C[1] + R * (Math.cos(t) * nrm[1] + Math.sin(t) * fwd[1])]; });
+const foot = resample([...west, ...arc, ...east], STEP); { const N = 14, c = soften([...foot.slice(-N - 1), ...up.slice(1, N + 1)]); foot.splice(-N - 1, N + 1, ...c.slice(0, N + 1)); up.splice(0, N + 1, ...c.slice(N)); } /* the ramp meets the climb at a corner */ const gombak = Math.round((west.length + 6) * (foot.length / (west.length + 11 + east.length)));
+// Heights: the tunnel under Genting Sempah runs straight between its portals instead of over the hill.
+const footY = profile(foot), inT = foot.map((q) => tunnels.some((t) => Math.hypot(t[0] - q[0], t[1] - q[1]) < 12));
+for (let i = 0; i < foot.length; i++) if (inT[i]) { let j = i; while (inT[j + 1]) j++; const a = Math.max(0, i - 8), b = Math.min(foot.length - 1, j + 8); for (let k = a; k <= b; k++) footY[k] = footY[a] + ((footY[b] - footY[a]) * (k - a)) / (b - a); i = j; }
+for (let k = 0; k <= 40; k++) { const t = k / 40; footY[k] = downYs[0] * (1 - t) + footY[k] * t; const e = foot.length - 1 - k; footY[e] = upY[0] * (1 - t) + footY[e] * t; }
+{ let gap = 1e9; for (let i = 0; i < gombak - 30; i += 5) for (let j = gombak + 30; j < foot.length; j += 5) gap = Math.min(gap, Math.hypot(foot[i][0] - foot[j][0], foot[i][1] - foot[j][1])); const g = footY.slice(1).map((v, i) => Math.abs(v - footY[i]) / STEP);
+  console.log({ footKm: foot.length * STEP / 1000, gombakKm: gombak * STEP / 1000, uTurnRadius: R, tunnelM: inT.filter(Boolean).length * STEP, carriagewayGap: gap, maxGrade: Math.max(...g), startY: footY[0], gombakY: footY[gombak], endY: footY.at(-1) }); }
+
 // ---------- terrain grid ----------
-const CELL = 25, M = 1500, all = [...up, ...down];
+const CELL = 25, M = 1500, all = [...up, ...down, ...foot];
 const x0 = Math.min(...all.map((p) => p[0])) - M, x1 = Math.max(...all.map((p) => p[0])) + M, z0 = Math.min(...all.map((p) => p[1])) - M, z1 = Math.max(...all.map((p) => p[1])) + M;
 const nx = Math.ceil((x1 - x0) / CELL) + 1, nz = Math.ceil((z1 - z0) / CELL) + 1;
 const grid = new Uint16Array(nx * nz);
@@ -171,7 +211,9 @@ for (const e of bld.elements) {
 const pack = (p, y) => p.flatMap((q, i) => [+q[0].toFixed(2), +y[i].toFixed(2), +q[1].toFixed(2)]);
 const gj = toXZ(3.3995, 101.7695); let gi = 0, gd = 1e9; up.forEach((p, i) => { const d = Math.hypot(p[0] - gj[0], p[1] - gj[1]); if (d < gd) { gd = d; gi = i; } });
 // Toll booth node 346190916 in OpenStreetMap, "Genting Highlands Entry".
-await writeFile(new URL('route.json', outDir), JSON.stringify({ step: STEP, gohtong: gi, toll: ti, up: pack(up, upY), down: pack(down, downYs), terrain: { x0, z0, nx, nz, cell: CELL, scale: 20 }, buildings }));
+// The climb finishes on the ring outside First World Hotel.
+const fw = toXZ(3.426446, 101.794398); let fi = 0, fd = 1e9; up.forEach((p, i) => { const d = Math.hypot(p[0] - fw[0], p[1] - fw[1]); if (i > gi && d < fd) { fd = d; fi = i; } });
+await writeFile(new URL('route.json', outDir), JSON.stringify({ step: STEP, gohtong: gi, toll: ti, finish: fi, up: pack(up, upY), down: pack(down, downYs), foot: pack(foot, footY), gombak, terrain: { x0, z0, nx, nz, cell: CELL, scale: 20 }, buildings }));
 await writeFile(new URL('terrain.bin', outDir), Buffer.from(grid.buffer));
 
 // ---------- report ----------

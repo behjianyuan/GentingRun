@@ -175,7 +175,7 @@ export function overlap(car: Car, e: Vehicle) {
 export class Traffic {
   readonly up: Stream; readonly down: Stream; readonly streams: Stream[]; spacing = LEVELS.normal; private near: number[] = []; private tick = 0;
   constructor(up: Path, down: Path, gate: number, net?: Network) {
-    this.up = new Stream(up, 1, 41, gate); this.down = new Stream(down, -1, 97); this.streams = [this.up, this.down];
+    this.up = new Stream(up, 1, 47, gate); this.down = new Stream(down, -1, 97); this.streams = [this.up, this.down];
     if (net) { const foot = new Stream(net.foot, 1, 7); this.streams.push(foot); this.up.join(this.down); this.down.join(foot); foot.join(this.up); }
   }
   set(level: Level, car: Car) { this.spacing = LEVELS[level]; this.reset(car); }

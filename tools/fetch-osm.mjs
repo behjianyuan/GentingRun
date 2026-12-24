@@ -5,6 +5,8 @@ await mkdir(dir, { recursive: true });
 const HOSTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 const Q = {
   'osm.json': `[out:json][timeout:60];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"](3.33,101.72,3.45,101.82);out tags geom;`,
+  // The Karak highway from Plaza Tol Gombak up to the Genting Sempah exit, with its toll booths and numbered exits.
+  'karak.json': `[out:json][timeout:60];(way["highway"~"^(motorway|trunk|primary|motorway_link|trunk_link|primary_link)$"](3.22,101.69,3.36,101.80);node["barrier"="toll_booth"](3.22,101.69,3.36,101.80);node["highway"="motorway_junction"](3.22,101.69,3.36,101.80););out tags geom;`,
 };
 await Promise.all(Object.entries(Q).map(async ([file, q]) => {
   const out = new URL(file, dir);

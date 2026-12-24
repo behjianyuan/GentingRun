@@ -1,5 +1,5 @@
 export const Z = 14;
-export const BBOX = { s: 3.33, n: 3.45, w: 101.72, e: 101.83 };
+export const BBOX = { s: 3.21, n: 3.45, w: 101.68, e: 101.83 }; // Plaza Tol Gombak to the resort
 const N = 2 ** Z;
 export const tileX = (lon) => ((lon + 180) / 360) * N;
 export const tileY = (lat) => {

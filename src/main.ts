@@ -5,7 +5,7 @@ import { bestKey, loadBest, poseAt, Recorder, Run, saveBest } from './best';
 import { autopilot, Car } from './car';
 import { CarModel } from './carModel';
 import { CARS } from './cars';
-import { makeRumble, rumbleStrips, strikes } from './rumble';
+import { bendBars, makeRumble, rumbleStrips, strikes } from './rumble';
 import { Daytime, DAYTIMES, MOODS } from './daytime';
 import { Gauges } from './gauges';
 import { Ground, RouteData } from './ground';
@@ -64,13 +64,13 @@ async function boot() {
   document.querySelectorAll<HTMLInputElement>('[name=weather]').forEach((r) => { r.onchange = () => setWeather(r.value as Weather); });
   $('prev').onclick = () => choose(pick - 1); $('next').onclick = () => choose(pick + 1); const all = $<HTMLDialogElement>('garage'), showAll = garage(all, CARS, choose); $('all').onclick = () => showAll(pick);
 
-  let state: State = 'loading', time = 0, clock = 0, startS = 40, startDir: 1 | -1 = 1, from = 40, arrived = false, heading: 1 | -1 = 1, turn = 0, home = false, driven = 0, tolls = 0, news = '', shake = 0, snap = true, camYaw = 0; const gohtongS = data.gohtong * data.step, finishS = up.length - 45;
+  let state: State = 'loading', time = 0, clock = 0, startS = 40, startDir: 1 | -1 = 1, from = 40, arrived = false, heading: 1 | -1 = 1, turn = 0, home = false, driven = 0, tolls = 0, news = '', shake = 0, snap = true, camYaw = 0; const gohtongS = data.gohtong * data.step, finishS = data.finish * data.step, gombakS = data.gombak * data.step; let startPath = up, atFoot = false, endAt: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 }, endR = 265; /* atFoot: already at the bottom, so reaching Gombak is not an arrival */ // outside First World Hotel, on the ring
   const setState = (s: State) => { state = s; document.body.dataset.state = s; frameTitle(); };
   /** Puts the car on the uphill road, or on the downhill one facing down. */
-  const jump = (s: number, dir: 1 | -1 = 1) => { car.path = dir > 0 ? up : down; car.place(s, undefined, dir); heading = dir; turn = 0; traffic.reset(car); world.stream(car.x, car.z, true); snap = true; };
-  const begin = (s: number, dir: 1 | -1 = 1) => { startS = s; startDir = dir; time = driven = tolls = 0; rec = new Recorder(); runKey = bestKey(car.spec.id, s, dir); best = loadBest(runKey); timing = true; if (best) haunt(); arrived = dir < 0; home = dir > 0; from = net.upS(dir > 0 ? up : down, s); jump(s, dir); gate.reset(from); car.manual = car.geared && !!localStorage.getItem('manual'); notice = car.geared && !car.manual && /manual/.test(car.spec.boxName) ? 5 : 0; news = 'This car is a manual: press G to shift it yourself'; sound.start(); setState('drive'); (document.activeElement as HTMLElement | null)?.blur(); };
+  const jump = (s: number, dir: 1 | -1 = 1, path = dir > 0 ? up : down) => { car.path = path; car.place(s, undefined, dir); heading = dir; turn = 0; traffic.reset(car); world.stream(car.x, car.z, true); snap = true; };
+  const begin = (s: number, dir: 1 | -1 = 1, path = dir > 0 ? up : down) => { startS = s; startDir = dir; startPath = path; atFoot = dir > 0; time = driven = tolls = 0; rec = new Recorder(); runKey = bestKey(car.spec.id, s, dir); best = loadBest(runKey); timing = true; if (best) haunt(); arrived = dir < 0; home = dir > 0; from = net.upS(path, s); jump(s, dir, path); gate.reset(from); car.manual = car.geared && !!localStorage.getItem('manual'); notice = car.geared && !car.manual && /manual/.test(car.spec.boxName) ? 5 : 0; news = 'This car is a manual: press G to shift it yourself'; sound.start(); setState('drive'); (document.activeElement as HTMLElement | null)?.blur(); };
   const title = () => { jump(13600); car.vx = 12; setState('title'); };
-  $('full').onclick = () => begin(40); $('summit').onclick = () => begin(gohtongS + 330); $('descend').onclick = () => begin(down.length - 70, -1); $('again').onclick = () => begin(startS, startDir); $('onward').onclick = () => { snap = true; setState('drive'); cam.fov = 60; (document.activeElement as HTMLElement | null)?.blur(); }; $('back').onclick = title;
+  $('full').onclick = () => begin(40); $('summit').onclick = () => begin(gohtongS + 330); $('descend').onclick = () => begin(down.length - 70, -1); $('gombak').onclick = () => begin(gombakS + 40, 1, foot); $('again').onclick = () => begin(startS, startDir, startPath); $('onward').onclick = () => { snap = true; setState('drive'); cam.fov = 60; (document.activeElement as HTMLElement | null)?.blur(); }; $('back').onclick = title;
   input.onKey = (k) => { if (k === 'KeyT') setDaytime(DAYTIMES[(DAYTIMES.indexOf(daytime) + 1) % DAYTIMES.length]); if (k === 'KeyR' && state === 'drive') { const dir = car.path === down ? -1 : 1; car.place(car.s, undefined, dir); heading = dir; traffic.clearNear(car, 9); snap = true; } const radio = document.activeElement instanceof HTMLInputElement || all.open; if (state === 'title' && !radio && k === 'ArrowLeft') choose(pick - 1); if (state === 'title' && !radio && k === 'ArrowRight') choose(pick + 1); if (k === 'KeyM') sound.toggle(); if (k === 'KeyC' && state === 'drive') { inside = !inside; snap = true; } if (state === 'drive' && car.geared) { if (k === 'KeyG') { car.manual = !car.manual; localStorage.setItem('manual', car.manual ? '1' : ''); notice = 4; news = car.manual ? 'Manual shifting: E up, Q down' : 'Automatic shifting'; } if (k === 'KeyE') car.shiftBy(1); if (k === 'KeyQ') car.shiftBy(-1); } if (k === 'Escape' && state !== 'title') title(); };
 
   // Route line in the corner, north up.
@@ -98,7 +98,7 @@ async function boot() {
   const camera = (dt: number) => {
     const along = Math.cos(angDiff(car.psi, car.path.at(car.s).psi)), slope = car.grade * along, v = Math.abs(car.vx);
     if (state === 'end') {
-      camYaw += dt * 0.035; eye.set(hotel.x + Math.cos(camYaw) * 265, hotel.y + 100, hotel.z + Math.sin(camYaw) * 265); cam.position.copy(eye); cam.lookAt(hotel.x, hotel.y + 24, hotel.z);
+      camYaw += dt * 0.035; eye.set(endAt.x + Math.cos(camYaw) * endR, endAt.y + endR * 0.38, endAt.z + Math.sin(camYaw) * endR); cam.position.copy(eye); cam.lookAt(endAt.x, endAt.y + endR * 0.09, endAt.z);
       if (cam.fov !== 52) { cam.fov = 52; cam.updateProjectionMatrix(); }
       world.fog.density = Math.min(world.fog.density, 0.0005); return 1; // the mist lifts for the finale
     }
@@ -121,7 +121,10 @@ async function boot() {
   };
 
   // Yellow bars seen in Street View about 3.6 km and 10 km up; the red ones are before the roundabout.
-  const yellow = [3560, 3572, 3584, 3596, 3608], yellow2 = [9968, 9984, 10000, 10016, 10032], strips = [...yellow, ...rumbleStrips(gohtongS), ...yellow2]; world.scene.add(makeRumble(up, rumbleStrips(gohtongS)), makeRumble(up, [...yellow, ...yellow2], '#e0b22a')); let slow = 0, struck = 0;
+  // Slow-down bars: the two yellow sets and the red Gohtong Jaya approach were seen in Street View; the rest come before each sharp bend, both ways.
+  const tollS = up.plaza?.s ?? -1e9, clear: [number, number][] = [[tollS - 250, tollS + 250], [3400, 3700], [gohtongS - 400, gohtongS + 300], [9800, 10100]], barsUp = bendBars(up, 1, clear), barsDown = bendBars(down, -1, [[0, 400]]);
+  const yellow = [3560, 3572, 3584, 3596, 3608, 9968, 9984, 10000, 10016, 10032, ...barsUp.yellow], reds = [...rumbleStrips(gohtongS), ...barsUp.red], strips = [...yellow, ...reds].sort((a, b) => a - b), stripsDown = [...barsDown.yellow, ...barsDown.red].sort((a, b) => a - b);
+  world.scene.add(makeRumble(up, rumbleStrips(gohtongS)), makeRumble(up, barsUp.red, undefined, 0.9), makeRumble(up, yellow, '#e0b22a', 0.9), makeRumble(down, barsDown.red, undefined, 0.9), makeRumble(down, barsDown.yellow, '#e0b22a', 0.9)); let slow = 0, struck = 0;
   const tick = (dt: number) => {
     clock += dt;
     const ctl = state === 'title' || auto ? autopilot(car, auto ? 4.2 : 3, auto ? 22 : 13, level === 'off' ? undefined : traffic.ahead(car), auto ? heading : 1) : state === 'drive' ? input.read(dt) : { steer: 0, throttle: 0, brake: 1 };
@@ -129,13 +132,14 @@ async function boot() {
     const ask = !gate.paid && gap < 260 && gap > -2 && heading > 0; $('toll').hidden = state !== 'drive' || !(ask || notice > 0); if (ask) text('toll', gap > 12 ? `Toll ahead. Stop at the barrier to pay ${TOLL_FEE}` : `Stop here to tap, ${TOLL_FEE}`); else if (notice > 0) text('toll', news);
     const s0 = car.s, p0 = car.path; car.update(dt, ctl); traffic.update(dt, car); driven += Math.abs(car.vx) * dt; world.breaks.update(car, dt);
     // The signs follow the way you are really going, not every wiggle while you turn round.
-    turn = car.dir !== heading && car.vx > 1 ? turn + dt : 0; if (turn > 0.8) { heading = car.dir; turn = 0; } if (car.path !== p0 && (s0 < 3 || s0 > p0.length - 3)) heading = car.dir; knock -= dt; if (car.impact > 0.9 && knock < 0 && state === 'drive') { sound.crash(car.impact); knock = 0.25; } if (car.path === up && p0 === up) for (const h of strikes(strips, s0, car.s, car.spec.wb, dt)) { struck++; model.jolt(h.axle); if (state === 'drive') sound.stripe(Math.abs(car.vx), h.delay, h.axle === 1); }
-    const at = net.upS(car.path, car.s); if (at < finishS - 1500) arrived = false; if (at > 1500) home = false;
-    if (state === 'drive' && heading < 0 && !home && at < 60) { home = true; notice = 6; news = `Back at Genting Sempah in ${fmt(time)}.${finish()} The road loops round to climb again`; }
+    turn = car.dir !== heading && car.vx > 1 ? turn + dt : 0; if (turn > 0.8) { heading = car.dir; turn = 0; } if (car.path !== p0 && (s0 < 3 || s0 > p0.length - 3)) heading = car.dir; knock -= dt; if (car.impact > 0.9 && knock < 0 && state === 'drive') { sound.crash(car.impact); knock = 0.25; } if (car.path === p0 && (p0 === up || p0 === down)) for (const h of strikes(p0 === up ? strips : stripsDown, s0, car.s, car.spec.wb, dt)) { struck++; model.jolt(h.axle); if (state === 'drive') sound.stripe(Math.abs(car.vx), h.delay, h.axle === 1); }
+    const at = net.upS(car.path, car.s); if (at < finishS - 1500) arrived = false; if (at > 1500) home = atFoot = false;
+    if (state === 'drive' && heading < 0 && !home && at < 60) { home = true; notice = 6; news = `Back at Genting Sempah in ${fmt(time)}.${finish()} Keep on for the highway to Plaza Tol Gombak`; }
     if (state === 'title' && car.s > up.length - 200) jump(13600);
     const g = state === 'drive' && timing && best ? poseAt(best, time) : null; ghost.root.visible = !!g; if (g) { ghost.root.position.set(g.x, g.y + 0.01, g.z); ghost.root.rotation.set(0, -g.psi, g.pitch); }
-    if (state === 'drive') { time += dt; hud(dt); if (timing) rec.add(time, car); if (!arrived && car.path === up && car.s >= finishS && heading > 0) { arrived = true; text('result', `${(driven / 1000).toFixed(1)} km driven, ${Math.max(0, Math.round(car.y - up.at(from).y))} m higher than where you began, in ${fmt(time)}.${tolls ? ` Toll paid: ${TOLL_FEE}${tolls > 1 ? ` × ${tolls}` : ''}.` : ''}${finish()}`); setState('end'); camYaw = -2.2; world.fog.density = 0.0008; } }
-    model.update(car, dt, camera(dt)); rain.update(cam.position, dt); cars.update(cam.position, clock, dt); world.stream(car.x, car.z); focus.set(car.x, car.y, car.z); if (state === 'end') focus.copy(hotel); world.atmosphere(cam.position, focus, at, car.s, car.path === up, clock, dt, state === 'end'); sound.update(car, state === 'drive');
+    if (state === 'drive') { time += dt; hud(dt); if (timing) rec.add(time, car); if (!atFoot && car.path === foot && car.s > gombakS - 140 && car.s < gombakS) { atFoot = true; endAt = foot.at(gombakS); endR = 75; text('endtitle', 'Plaza Tol Gombak'); text('onwardhint', 'U-turn here and climb again'); text('result', `${(driven / 1000).toFixed(1)} km driven, ${Math.max(0, Math.round(up.at(from).y - car.y))} m lower than where you began, in ${fmt(time)}.`); setState('end'); camYaw = -2.2; }
+      if (!arrived && car.path === up && car.s >= finishS && heading > 0) { arrived = true; endAt = hotel; endR = 265; text('endtitle', 'You made it to the top'); text('onwardhint', 'The road loops back down'); text('result', `${(driven / 1000).toFixed(1)} km driven, ${Math.max(0, Math.round(car.y - up.at(from).y))} m higher than where you began, in ${fmt(time)}.${tolls ? ` Toll paid: ${TOLL_FEE}${tolls > 1 ? ` × ${tolls}` : ''}.` : ''}${finish()}`); setState('end'); camYaw = -2.2; world.fog.density = 0.0008; } }
+    model.update(car, dt, camera(dt)); rain.update(cam.position, dt); cars.update(cam.position, clock, dt); world.stream(car.x, car.z); focus.set(car.x, car.y, car.z); if (state === 'end') focus.set(endAt.x, endAt.y, endAt.z); world.atmosphere(cam.position, focus, at, car.s, car.path === up, clock, dt, state === 'end'); sound.update(car, state === 'drive');
   };
   let auto = false, last = performance.now();
   const frame = (now: number) => {
@@ -144,7 +148,7 @@ async function boot() {
     slow = raw > 0.024 && raw < 0.2 ? slow + raw : Math.max(0, slow - raw * 2); if (slow > 2.5 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.82); slow = 0; resize(); }
     requestAnimationFrame(frame);
   };
-  if (import.meta.env.DEV) Object.assign(window, { game: { set inside(v: boolean) { inside = v; }, setWeather, traffic, cars, setLevel, data, gate, strips, get struck() { return struck; }, setDaytime, model, ground, down, net, get heading() { return heading; }, get state() { return state; }, get car() { return car; }, choose, world, renderer, cam, tick, begin, jump, up, set auto(v: boolean) { auto = v; }, get ratio() { return ratio; }, render: () => renderer.render(world.scene, cam) } });
-  const wanted = localStorage.getItem('daytime') as Daytime; const flow = localStorage.getItem('traffic') as Level; if (flow in LEVELS) level = flow; choose(pick); setLevel(level); setDaytime(DAYTIMES.includes(wanted) ? wanted : 'day'); const sky = localStorage.getItem('weather') as Weather; setWeather(sky in WEATHER ? sky : 'clear'); title(); world.fog.density = 0.0015; ($('full') as HTMLButtonElement).disabled = ($('summit') as HTMLButtonElement).disabled = ($('descend') as HTMLButtonElement).disabled = false; requestAnimationFrame(frame);
+  if (import.meta.env.DEV) Object.assign(window, { game: { set inside(v: boolean) { inside = v; }, setWeather, traffic, cars, setLevel, data, gate, strips, stripsDown, get struck() { return struck; }, setDaytime, model, ground, down, net, get heading() { return heading; }, get state() { return state; }, get car() { return car; }, choose, world, renderer, cam, tick, begin, jump, up, set auto(v: boolean) { auto = v; }, get ratio() { return ratio; }, render: () => renderer.render(world.scene, cam) } });
+  const wanted = localStorage.getItem('daytime') as Daytime; const flow = localStorage.getItem('traffic') as Level; if (flow in LEVELS) level = flow; choose(pick); setLevel(level); setDaytime(DAYTIMES.includes(wanted) ? wanted : 'day'); const sky = localStorage.getItem('weather') as Weather; setWeather(sky in WEATHER ? sky : 'clear'); title(); world.fog.density = 0.0015; ($('gombak') as HTMLButtonElement).disabled = ($('full') as HTMLButtonElement).disabled = ($('summit') as HTMLButtonElement).disabled = ($('descend') as HTMLButtonElement).disabled = false; requestAnimationFrame(frame);
 }
 boot().catch((e) => { console.error(e); $('lede').textContent = 'The game could not start. Check that your browser has WebGL (hardware acceleration) turned on, then reload.'; });

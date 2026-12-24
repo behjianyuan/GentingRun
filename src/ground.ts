@@ -2,7 +2,7 @@ import { clamp, Path } from './path';
 import { ROAD_HALF } from './car';
 
 export interface RouteData {
-  step: number; gohtong: number; toll: number; up: number[]; down: number[];
+  step: number; gohtong: number; toll: number; finish: number; foot: number[]; /** sample of the foot at the Gombak U-turn */ gombak: number; up: number[]; down: number[];
   terrain: { x0: number; z0: number; nx: number; nz: number; cell: number; scale: number };
   buildings: { name: string; h: number; area: number; pts: [number, number][] }[];
 }

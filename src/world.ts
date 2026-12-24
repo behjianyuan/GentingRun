@@ -15,7 +15,7 @@ import { Outlets, WALL } from './outlets';
 import { Skyway } from './skyway';
 import { bareEarth, Ground, RouteData } from './ground';
 import { Approach, Bends, OPENINGS } from './bends';
-import { PARAPET, RAIL, Roadside, SEEN, SPLIT, walkway } from './roadside';
+import { gombakPlaza, PARAPET, parked, RAIL, Roadside, SEEN, SPLIT, walkway } from './roadside';
 import { clamp, Path } from './path';
 import { canopyTexture, chevronTexture, facadeTexture, leafTexture, noiseTexture, rng, roadTexture, signTexture, windowGlowTexture } from './textures';
 
@@ -42,7 +42,7 @@ export class World {
   private matTree = new THREE.MeshLambertMaterial({ vertexColors: true, map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
   private matFern = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   private mood: Mood = MOODS.day; readonly lamps: StreetLamps; private facades: THREE.MeshLambertMaterial[] = []; private signs: THREE.MeshLambertMaterial[] = [];
-  private divider: Divider; private side: Roadside; private sideDown: Roadside; readonly breaks: Breaks; private skyway: Skyway; private castles: Castles;
+  private divider: Divider; private side: Roadside; private sideDown: Roadside; private sideFoot: Roadside; readonly breaks: Breaks; private skyway: Skyway; private castles: Castles;
   private get up() { return this.net.up; } private get down() { return this.net.down; }
   private roadBits: THREE.Object3D[] = [];
   private blocks: { x0: number; x1: number; z0: number; z1: number }[] = [];
@@ -62,7 +62,9 @@ export class World {
     this.breaks = new Breaks(net, (t) => this.signMat(t)); s.add(this.breaks.root);
     // Road edges from Street View. Above the split the downhill road is a road of its own, with parapets over its drops.
     const G = data.gohtong * data.step, top = { from: 15300, to: (data.down.length / 3) * data.step - 40, chev: 0, drop: PARAPET };
-    this.side = new Roadside(up, ground, { from: 0, chev: G, drop: RAIL, seen: SEEN, skip: [[0, 94], WALL] }, { from: SPLIT, chev: G, drop: RAIL, seen: SEEN }); this.sideDown = new Roadside(down, ground, top, top, true); s.add(this.side.root, this.sideDown.root, walkway(up, ground));
+    this.side = new Roadside(up, ground, { from: 0, chev: G, drop: RAIL, seen: SEEN, skip: [[0, 94], WALL] }, { from: SPLIT, chev: G, drop: RAIL, seen: SEEN }); this.sideDown = new Roadside(down, ground, top, top, true); s.add(this.side.root, this.sideDown.root, walkway(up, ground), parked(up));
+    // The Karak highway: a concrete wall down the middle, which is on the right of both carriageways, and whatever the hillside gives on the left.
+    this.sideFoot = new Roadside(net.foot, ground, { from: 0, chev: 1e9, drop: RAIL }, { from: 0, chev: 1e9, drop: PARAPET, seen: [[0, 1e9, 1, PARAPET]] }); const gp = gombakPlaza(net.foot, data.gombak * data.step); s.add(this.sideFoot.root, gp); this.blocks.push({ x0: gp.position.x - 55, x1: gp.position.x + 55, z0: gp.position.z - 55, z1: gp.position.z + 55 });
     this.makeRoad(up, false); this.makeRoad(down, true); this.makeRoad(net.foot, false, true); this.makeSigns(data);
     this.lamps = new StreetLamps(s, up, down, low);
   }
@@ -118,7 +120,7 @@ export class World {
     const tex = roadTexture(), road = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72 }), edge = new THREE.MeshLambertMaterial({ color: '#8d8c84', vertexColors: true, map: noiseTexture(150) });
     const slab = new THREE.MeshStandardMaterial({ color: '#8f8e87', map: noiseTexture(165), roughness: 0.8 });
     const steel = new THREE.MeshStandardMaterial({ color: '#b9bfc2', metalness: 0.35, roughness: 0.55, side: THREE.DoubleSide });
-    const hidden = (i: number) => { if (!other || i * p.step > 18900) return false; /* the hilltop loop is meant to meet the other road */ const x = p.x(i), z = p.z(i); for (let j = 0; j < this.up.n; j++) if (Math.abs(this.up.x(j) - x) < 9.4 && Math.hypot(this.up.x(j) - x, this.up.z(j) - z) < 9.4) return true; return false; };
+    const hidden = (i: number) => { if (!other) return false; const x = p.x(i), z = p.z(i); for (let j = 0; j < this.up.n; j++) if (Math.abs(this.up.x(j) - x) < 9.4 && Math.hypot(this.up.x(j) - x, this.up.z(j) - z) < 9.4) return true; return false; };
     const hide = Array.from({ length: p.n }, (_, i) => hidden(i));
     for (let a = 0; a < p.n - 1; a += 64) {
       const b = Math.min(p.n - 1, a + 64), R = new Strip(), K = new Strip(), E = new Strip(), W = new Strip();
@@ -136,7 +138,7 @@ export class World {
         if (run) { const o = e2 - 6; for (let k = 0; k < 2; k++) E.i.push(o + k, o + k + 1, e2 + k, o + k + 1, e2 + k + 1, e2 + k); }
         for (const l of [-H - 0.85, H + 0.85]) {
           const at = i * p.step; if ((l > 0) !== other && broken(at)) { if (l > 0) joinR = -1; else joinL = -1; continue; }
-          if (plain ? false : (other ? at <= this.divider.downEnd || this.sideDown.has(l, i) : (l > 0 && (this.divider.has(at) || at <= GAP[1])) || (l < 0 && (at < 94 || (at > WALL[0] && at < WALL[1]))) || this.side.has(l, i))) { if (l > 0) joinR = -1; else joinL = -1; continue; }
+          if (plain ? this.sideFoot.has(l, i) : (other ? at <= this.divider.downEnd || this.sideDown.has(l, i) : (l > 0 && (this.divider.has(at) || at <= GAP[1])) || (l < 0 && (at < 94 || (at > WALL[0] && at < WALL[1]))) || this.side.has(l, i))) { if (l > 0) joinR = -1; else joinL = -1; continue; }
           const o = W.p.length / 3, k = Math.sign(l) * 0.05;
           W.quadRow([[...P(l, 0.42), 0, 0, 1], [...P(l - k, 0.52), 0, 0, 1], [...P(l, 0.6), 0, 0, 1], [...P(l - k, 0.68), 0, 0, 1], [...P(l, 0.78), 0, 0, 1]], false);
           const q = l < 0 ? joinL : joinR; if (l < 0) joinL = o; else joinR = o;
@@ -168,8 +170,8 @@ export class World {
     }
     const km = (i: number, to: number) => `${Math.max(1, Math.round(((to - i) * p.step) / 1000))} km`;
     const steel = new THREE.MeshLambertMaterial({ color: '#8b9094' }), gi = data.gohtong, end = p.n - 1;
-    const at: [number, [string, string?][]][] = [[42, [['Gohtong Jaya', km(42, gi)], ['Genting Highlands', km(42, end)]]], [1250, [['Gohtong Jaya', km(1250, gi)], ['Genting Highlands', km(1250, end)]]], [gi - 60, [['Gohtong Jaya'], ['Genting Highlands', km(gi, end)]]], [gi + 420, [['Genting Highlands', km(gi + 420, end)], ['Gear rendah']]], [end - 700, [['Genting Highlands', km(end - 700, end)]]]];
-    for (const [i, lines] of at) {
+    const F = this.net.foot, gb = data.gombak, at: [number, [string, string?][], Path?][] = [[gb + 40, [['Genting Sempah', km(gb, F.n)], ['Genting Highlands', km(gb, F.n + end)]], F], [gb - 260, [['Plaza Tol Gombak', '1 km'], ['Pusingan U']], F], [F.n - 420, [['803A'], ['Genting Sempah'], ['Genting Highlands']], F], [42, [['Gohtong Jaya', km(42, gi)], ['Genting Highlands', km(42, end)]]], [1250, [['Gohtong Jaya', km(1250, gi)], ['Genting Highlands', km(1250, end)]]], [gi - 60, [['Gohtong Jaya'], ['Genting Highlands', km(gi, end)]]], [gi + 420, [['Genting Highlands', km(gi + 420, end)], ['Gear rendah']]], [end - 700, [['Genting Highlands', km(end - 700, end)]]]];
+    for (const [i, lines, p = this.up] of at) {
       const grp = new THREE.Group(), h = (128 + lines.length * 104) / 768 * 4.2, l = -(BARRIER + 2.7), psi = p.psi[i];
       const b = new THREE.Mesh(new THREE.PlaneGeometry(4.2, h), this.signMat(signTexture(lines))); b.position.y = 2.6 + h / 2; b.castShadow = true;
       const back = new THREE.Mesh(b.geometry, steel); back.rotation.y = Math.PI; back.position.set(0, b.position.y, -0.03); grp.add(b, back);
