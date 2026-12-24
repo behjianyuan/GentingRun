@@ -33,6 +33,7 @@ Drive either road, either way. The divider opens about every 600 m for crossing 
 - `src/cabin.ts` adds depth to every car: the cabin behind see-through glass, the soft shadow under it and the brakes behind the spokes. `flanks()` in `src/body.ts` presses a shoulder, a door hollow, arch lips and a rear haunch into every body. Tail lamps are set back into the body under a smoked lens: `lamp()` in `src/body.ts` cuts the outline and puts the painted lamp on the floor of the recess. Raised light bars and rings stand on that floor (`bar()` and `ring()`), following each car's painted light line.
 - `src/network.ts` joins the roads into a loop and picks where the divider opens; `src/breaks.ts` draws the gaps, hatching and posts.
 - `src/world.ts` builds terrain, road, forest and buildings, streaming detail around the car.
+- `src/best.ts` keeps your quickest run for each car and start on the device (reaching the top, or the bottom on the way down) and replays it as a see-through ghost car to chase.
 - `src/rain.ts` is the weather choice: Mist thickens the mountain's own mist, Rain adds streaks that follow the camera, a hiss, and a wet road with 78% of the dry grip (`Car.grip`).
 - `src/roadside.ts` draws the road edges seen in Street View: stone toe walls with painted kerbs under the cut slopes, chevron barriers, parapets, hedge planters, the lay-by and the covered walkway near the top.
 - `npm test` drives every car up the whole route and compares it with published figures.

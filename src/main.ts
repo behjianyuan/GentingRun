@@ -1,6 +1,7 @@
 import '@fontsource/barlow/400.css'; import '@fontsource/barlow/500.css'; import '@fontsource/barlow-condensed/600.css'; import './style.css';
 import * as THREE from 'three';
 import { EngineSound } from './audio';
+import { bestKey, loadBest, poseAt, Recorder, Run, saveBest } from './best';
 import { autopilot, Car } from './car';
 import { CarModel } from './carModel';
 import { CARS } from './cars';
@@ -41,6 +42,9 @@ async function boot() {
   const ground = new Ground(data.terrain, new Uint16Array(bin), [up, down, foot]);
   const world = new World(net, ground, data, low), model = new CarModel(CARS[0]), sound = new EngineSound(), input = new Input(document.querySelectorAll<HTMLElement>('[data-pad]'));
   world.scene.add(model.root);
+  // The best run so far for this car and start drives alongside as a see-through car.
+  const ghost = new CarModel(CARS[0]); ghost.root.visible = false; world.scene.add(ghost.root); let rec = new Recorder(), best: Run | null = null, runKey = '', timing = false;
+  const haunt = () => { ghost.set(car.spec); ghost.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = false; const ms = ([o.material].flat() as THREE.Material[]).map((m) => { const c = m.clone(); c.transparent = true; c.opacity = Math.min(c.opacity, 0.32); c.depthWrite = false; return c; }); o.material = Array.isArray(o.material) ? ms : ms[0]; } }); };
   const gate = new TollGate(data.toll * data.step), plaza = new TollPlaza(up, gate.s); world.scene.add(plaza.root); let notice = 0;
   const saved = CARS.findIndex((c) => c.id === localStorage.getItem('car')); let pick = Math.max(0, saved), car = new Car(up, CARS[pick], net);
   const gauges = new Gauges($<SVGSVGElement>('speedo'), $<SVGSVGElement>('tacho'), CARS[pick]);
@@ -64,7 +68,7 @@ async function boot() {
   const setState = (s: State) => { state = s; document.body.dataset.state = s; frameTitle(); };
   /** Puts the car on the uphill road, or on the downhill one facing down. */
   const jump = (s: number, dir: 1 | -1 = 1) => { car.path = dir > 0 ? up : down; car.place(s, undefined, dir); heading = dir; turn = 0; traffic.reset(car); world.stream(car.x, car.z, true); snap = true; };
-  const begin = (s: number, dir: 1 | -1 = 1) => { startS = s; startDir = dir; time = driven = tolls = 0; arrived = dir < 0; home = dir > 0; from = net.upS(dir > 0 ? up : down, s); jump(s, dir); gate.reset(from); notice = 0; sound.start(); setState('drive'); (document.activeElement as HTMLElement | null)?.blur(); };
+  const begin = (s: number, dir: 1 | -1 = 1) => { startS = s; startDir = dir; time = driven = tolls = 0; rec = new Recorder(); runKey = bestKey(car.spec.id, s, dir); best = loadBest(runKey); timing = true; if (best) haunt(); arrived = dir < 0; home = dir > 0; from = net.upS(dir > 0 ? up : down, s); jump(s, dir); gate.reset(from); notice = 0; sound.start(); setState('drive'); (document.activeElement as HTMLElement | null)?.blur(); };
   const title = () => { jump(13600); car.vx = 12; setState('title'); };
   $('full').onclick = () => begin(40); $('summit').onclick = () => begin(gohtongS + 330); $('descend').onclick = () => begin(down.length - 70, -1); $('again').onclick = () => begin(startS, startDir); $('onward').onclick = () => { snap = true; setState('drive'); cam.fov = 60; (document.activeElement as HTMLElement | null)?.blur(); }; $('back').onclick = title;
   input.onKey = (k) => { if (k === 'KeyT') setDaytime(DAYTIMES[(DAYTIMES.indexOf(daytime) + 1) % DAYTIMES.length]); if (k === 'KeyR' && state === 'drive') { const dir = car.path === down ? -1 : 1; car.place(car.s, undefined, dir); heading = dir; traffic.clearNear(car, 9); snap = true; } const radio = document.activeElement instanceof HTMLInputElement || all.open; if (state === 'title' && !radio && k === 'ArrowLeft') choose(pick - 1); if (state === 'title' && !radio && k === 'ArrowRight') choose(pick + 1); if (k === 'KeyM') sound.toggle(); if (k === 'Escape' && state !== 'title') title(); };
@@ -77,11 +81,13 @@ async function boot() {
   const mapLen = done.getTotalLength(); done.style.strokeDasharray = `${mapLen}`;
 
   const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  /** Ends the timed run: keeps it if it is the quickest for this car and start, and says how it compares. */
+  const finish = () => { if (!timing) return ''; timing = false; const old = best; if (old && time >= old.t) return ` Your best is ${fmt(old.t)}.`; rec.add(time, car); saveBest(runKey, (best = { t: time, path: rec.path })); return old ? ` A new best, ${fmt(old.t - time)} quicker.` : ' Your first time here: beat it next run.'; };
   const hud = (dt: number) => {
     const at = net.upS(car.path, car.s), first = heading > 0 ? at < gohtongS - 30 : at > gohtongS + 30, base = car.path === down ? Math.max(0, car.s - 2460) : at - 40;
     // The road down is longer than the road up in places, so its own distance is used all the way to the bottom.
     const left = Math.max(0, heading > 0 ? (first ? gohtongS : finishS) - at : first ? at - gohtongS : base) / 1000;
-    text('place', first ? 'Gohtong Jaya' : heading > 0 ? 'Genting Highlands' : 'Genting Sempah'); text('km', left < 10 ? left.toFixed(1) : String(Math.round(left))); text('time', fmt(time)); text('alt', String(Math.round(car.y))); gauges.set(car.kmh, car.rpm, car.reverse ? 'R' : /cvt|ev/.test(car.spec.box) ? 'D' : String(car.gear), dt);
+    text('place', first ? 'Gohtong Jaya' : heading > 0 ? 'Genting Highlands' : 'Genting Sempah'); text('km', left < 10 ? left.toFixed(1) : String(Math.round(left))); text('time', fmt(time) + (best ? `, best ${fmt(best.t)}` : '')); text('alt', String(Math.round(car.y))); gauges.set(car.kmh, car.rpm, car.reverse ? 'R' : /cvt|ev/.test(car.spec.box) ? 'D' : String(car.gear), dt);
     const [x, y] = onMap(car.x, car.z); $('dot').setAttribute('cx', x); $('dot').setAttribute('cy', y); done.style.strokeDashoffset = `${mapLen * (1 - at / up.length)}`;
   };
 
@@ -120,9 +126,10 @@ async function boot() {
     // The signs follow the way you are really going, not every wiggle while you turn round.
     turn = car.dir !== heading && car.vx > 1 ? turn + dt : 0; if (turn > 0.8) { heading = car.dir; turn = 0; } if (car.path !== p0 && (s0 < 3 || s0 > p0.length - 3)) heading = car.dir; knock -= dt; if (car.impact > 0.9 && knock < 0 && state === 'drive') { sound.crash(car.impact); knock = 0.25; } if (car.path === up && p0 === up) for (const h of strikes(strips, s0, car.s, car.spec.wb, dt)) { struck++; model.jolt(h.axle); if (state === 'drive') sound.stripe(Math.abs(car.vx), h.delay, h.axle === 1); }
     const at = net.upS(car.path, car.s); if (at < finishS - 1500) arrived = false; if (at > 1500) home = false;
-    if (state === 'drive' && heading < 0 && !home && at < 60) { home = true; notice = 6; news = 'Back at Genting Sempah. The road loops round to climb again'; }
+    if (state === 'drive' && heading < 0 && !home && at < 60) { home = true; notice = 6; news = `Back at Genting Sempah in ${fmt(time)}.${finish()} The road loops round to climb again`; }
     if (state === 'title' && car.s > up.length - 200) jump(13600);
-    if (state === 'drive') { time += dt; hud(dt); if (!arrived && car.path === up && car.s >= finishS && heading > 0) { arrived = true; text('result', `${(driven / 1000).toFixed(1)} km driven, ${Math.max(0, Math.round(car.y - up.at(from).y))} m higher than where you began, in ${fmt(time)}.${tolls ? ` Toll paid: ${TOLL_FEE}${tolls > 1 ? ` × ${tolls}` : ''}.` : ''}`); setState('end'); camYaw = -2.2; world.fog.density = 0.0008; } }
+    const g = state === 'drive' && timing && best ? poseAt(best, time) : null; ghost.root.visible = !!g; if (g) { ghost.root.position.set(g.x, g.y + 0.01, g.z); ghost.root.rotation.set(0, -g.psi, g.pitch); }
+    if (state === 'drive') { time += dt; hud(dt); if (timing) rec.add(time, car); if (!arrived && car.path === up && car.s >= finishS && heading > 0) { arrived = true; text('result', `${(driven / 1000).toFixed(1)} km driven, ${Math.max(0, Math.round(car.y - up.at(from).y))} m higher than where you began, in ${fmt(time)}.${tolls ? ` Toll paid: ${TOLL_FEE}${tolls > 1 ? ` × ${tolls}` : ''}.` : ''}${finish()}`); setState('end'); camYaw = -2.2; world.fog.density = 0.0008; } }
     model.update(car, dt, camera(dt)); rain.update(cam.position, dt); cars.update(cam.position, clock, dt); world.stream(car.x, car.z); focus.set(car.x, car.y, car.z); if (state === 'end') focus.copy(hotel); world.atmosphere(cam.position, focus, at, car.s, car.path === up, clock, dt, state === 'end'); sound.update(car, state === 'drive');
   };
   let auto = false, last = performance.now();
