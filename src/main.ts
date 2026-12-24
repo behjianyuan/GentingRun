@@ -86,8 +86,9 @@ async function boot() {
   const hud = (dt: number) => {
     const at = net.upS(car.path, car.s), first = heading > 0 ? at < gohtongS - 30 : at > gohtongS + 30, base = car.path === down ? Math.max(0, car.s - 2460) : at - 40;
     // The road down is longer than the road up in places, so its own distance is used all the way to the bottom.
-    const left = Math.max(0, heading > 0 ? (first ? gohtongS : finishS) - at : first ? at - gohtongS : base) / 1000;
-    text('place', first ? 'Gohtong Jaya' : heading > 0 ? 'Genting Highlands' : 'Genting Sempah'); text('km', left < 10 ? left.toFixed(1) : String(Math.round(left))); text('time', fmt(time) + (best ? `, best ${fmt(best.t)}` : '')); text('alt', String(Math.round(car.y))); gauges.set(car.kmh, car.rpm, car.reverse ? 'R' : /cvt|ev/.test(car.spec.box) ? 'D' : (car.manual ? 'M' : '') + car.gear, dt);
+    const toG = (car.path === foot && car.s < gombakS) || (car.path === down && car.s < 2300 && heading < 0); // on the way down the highway
+    const left = (toG ? (car.path === foot ? gombakS - car.s : car.s + gombakS) : car.path === foot ? foot.length - car.s + gohtongS : Math.max(0, heading > 0 ? (first ? gohtongS : finishS) - at : first ? at - gohtongS : base)) / 1000;
+    text('place', toG ? 'Plaza Tol Gombak' : first ? 'Gohtong Jaya' : heading > 0 ? 'Genting Highlands' : 'Genting Sempah'); text('km', left < 10 ? left.toFixed(1) : String(Math.round(left))); text('time', fmt(time) + (best ? `, best ${fmt(best.t)}` : '')); text('alt', String(Math.round(car.y))); gauges.set(car.kmh, car.rpm, car.reverse ? 'R' : /cvt|ev/.test(car.spec.box) ? 'D' : (car.manual ? 'M' : '') + car.gear, dt);
     const [x, y] = onMap(car.x, car.z); $('dot').setAttribute('cx', x); $('dot').setAttribute('cy', y); done.style.strokeDashoffset = `${mapLen * (1 - at / up.length)}`;
   };
 

@@ -132,7 +132,7 @@ const extra = (i) => { const d = (i - ti) * STEP, t = Math.min(1, Math.max(0, d 
 {
   const ring = relax(build(route([3.421653, 101.792346], [3.422413, 101.791159], [3.426618, 101.793552], [3.423163, 101.798277], TOP)), 16, 2);
   let K = 0, kd = 1e9; up.forEach((q, i) => { const d = Math.hypot(q[0] - ring[0][0], q[1] - ring[0][1]); if (d < kd) { kd = d; K = i; } });
-  up = [...up.slice(0, K), ...ring]; const N = 12; up.splice(K - N, 2 * N + 1, ...resample(soften(up.slice(K - N, K + N + 1)), STEP)); // the turn onto the ring, evenly spaced again
+  up = [...up.slice(0, K), ...ring]; const N = 40; up.splice(K - N, 2 * N + 1, ...relax(up.slice(K - N, K + N + 1), 15, 2)); // the turn back onto the ring is a hairpin at a junction: open it out to a 15 m radius
   const M = 14, J = soften([...up.slice(-M - 1), ...down.slice(-M - 1, -1).reverse()]); // the two roads meet on the roundabout at an angle
   up.splice(-M - 1, M + 1, ...resample(J.slice(0, M + 1), STEP)); down.splice(-M - 1, M + 1, ...resample(J.slice(M), STEP).reverse());
 }
