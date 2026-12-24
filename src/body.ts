@@ -58,7 +58,9 @@ export class Sheet {
     for (let i = 0; i < (closed ? n : n - 1); i++) { const at = (j: number) => closed ? pts[(j + n) % n] : pts[Math.min(n - 1, Math.max(0, j))], p = at(i), q = at(i + 1), o = p[2] ? p : at(i - 1), r = q[2] ? q : at(i + 2); c.bezierCurveTo(p[0] + (q[0] - o[0]) / 6, p[1] + (q[1] - o[1]) / 6, q[0] - (r[0] - p[0]) / 6, q[1] - (r[1] - p[1]) / 6, q[0], q[1]); }
     if (closed) c.closePath();
   }
-  at(view: View, a: number, b: number) { return place(view, view === 'side' ? [a, b, 0] : view === 'top' ? [a, 0, b] : [0, b, a]); }
+  /** Set while a body shaped from another one is painted with that donor's artwork: takes the donor's coordinates to this body's. */
+  warp?: (p: P3) => P3; /** The donor then leaves out its own face and tail, */ plain = false; /** and, for a body without it, its black cladding. */ bare = false;
+  at(view: View, a: number, b: number) { let p: P3 = view === 'side' ? [a, b, 0] : view === 'top' ? [a, 9, b] : [view === 'nose' ? 9 : -9, b, a]; if (this.warp) p = this.warp(p); return place(view, p); }
   /** Shapes that reach the centre line of the top view run a little past it, so no bare paint shows along the join. */
   private pts(view: View, p: number[][]) { return p.map((q) => { const [x, y] = this.at(view, q[0], q[1]); return [x, view === 'top' && !q[1] ? y - 14 : y, q[2] ?? 0]; }); }
   fill = (c: Ctx, view: View, p: number[][], style: string, line?: [string, number]) => { this.path(c, this.pts(view, p), true); c.fillStyle = style; c.fill(); if (line) { c.strokeStyle = line[0]; c.lineWidth = line[1]; c.stroke(); } };
@@ -81,11 +83,11 @@ export class Sheet {
   bar = (line: number[][], r = 0.008) => { this.bars.push({ line, r }); };
   ring = (u: number, v: number, r: number) => { this.rings.push([u, v, r]); };
   /** [u, v] for points given as they are seen, as lampSeen takes them. */
-  seen = (pts: number[][], from: number) => { const grid: number[][] = []; for (let u = from - 2; u <= this.rows.length - 1; u += 0.04) for (let v = 0; v <= 3.4; v += 0.04) grid.push([u, v, ...surface(this.rows, u, v)]); return pts.map(([a, y, c, flank]) => { let best = grid[0], d = 9; for (const q of grid) { if (flank ? q[1] < 2 : q[0] < from || q[1] > 2.7) continue; const e = (q[flank ? 2 : 4] - a) ** 2 + (q[3] - y) ** 2; if (e < d) { d = e; best = q; } } return [best[0], best[1], c ?? 0]; }); };
+  seen = (pts: number[][], from: number) => { const grid: number[][] = []; for (let u = from - 2; u <= this.rows.length - 1; u += 0.04) for (let v = 0; v <= 3.4; v += 0.04) grid.push([u, v, ...surface(this.rows, u, v)]); return pts.map(([a, y, c, flank]) => { if (this.warp) { const q = this.warp(flank ? [a, y, 0] : [-9, y, a]); a = q[flank ? 0 : 2]; y = q[1]; } let best = grid[0], d = 9; for (const q of grid) { if (flank ? q[1] < 2 : q[0] < from || q[1] > 2.7) continue; const e = (q[flank ? 2 : 4] - a) ** 2 + (q[3] - y) ** 2; if (e < d) { d = e; best = q; } } return [best[0], best[1], c ?? 0]; }); };
   /** Unpainted black plastic: dull, without lacquer. */
-  matt = (view: View, p: number[][]) => { this.fill(this.g, view, p, '#131517'); this.fill(this.gloss, view, p, '#24b400'); };
+  matt = (view: View, p: number[][]) => { if (this.bare) return; this.fill(this.g, view, p, '#131517'); this.fill(this.gloss, view, p, '#24b400'); };
   /** Plastic surrounds around all four wheels. */
-  surround(ax: number, y: number, r: number) { for (const s of [1, -1]) { const [px, py] = this.at('side', s * ax, y); for (const [c, q] of [[this.g, '#131517'], [this.gloss, '#24b400']] as const) { c.fillStyle = q; c.beginPath(); c.arc(px, py, r * PX, 0, 7); c.fill(); } } }
+  surround(ax: number, y: number, r: number) { if (this.warp) return; for (const s of [1, -1]) { const [px, py] = this.at('side', s * ax, y); for (const [c, q] of [[this.g, '#131517'], [this.gloss, '#24b400']] as const) { c.fillStyle = q; c.beginPath(); c.arc(px, py, r * PX, 0, 7); c.fill(); } } }
   /** Both sides of a point on the surface, in one view. */
   dots(view: View, u: number, v: number) { const p = surface(this.rows, u, v); return [1, -1].map((s) => place(view, [p[0], p[1], p[2] * s])); }
   /** Hexagon mesh clipped to an outline. */
@@ -159,7 +161,7 @@ function recesses(d: Design, { lamps, bars, rings }: { lamps: number[][][]; bars
 }
 export function buildBody(d: Design, s: CarSpec): Built {
   const R = tyreRadius(s.tyre), AX = s.wb / 2, hub = R + 0.01, key = d.key + s.paint.hex; let t = sheets.get(key);
-  if (!t) { const k = new Sheet(d.rows, s.paint.hex); d.paint(k, d.rows); k.arches(AX, hub, d.arch); let bowl: THREE.Texture | undefined;
+  if (!t) { const k = new Sheet(d.rows, s.paint.hex); d.paint(k, d.rows); k.warp = undefined; k.arches(AX, hub, d.arch); let bowl: THREE.Texture | undefined;
     if (k.lamps.length) { // keep what was painted inside each lamp for the floor of its recess, then cut the lamp out of the skin and glaze it
       const c = document.createElement('canvas'), b = c.getContext('2d')!, g = k.g, views: View[] = ['rear', 'side']; c.width = c.height = SIZE / 2; b.scale(0.5, 0.5); for (const l of k.lamps) k.wrap(b, l, '#000', views, ['#000', 12]); b.globalCompositeOperation = 'source-in'; b.drawImage(g.canvas, 0, 0);
       for (const l of k.lamps) { g.globalCompositeOperation = 'destination-out'; k.wrap(g, l, '#000', views); g.globalCompositeOperation = 'source-over'; k.wrap(g, l, '', views, ['#070203', 5]); k.wrap(k.mask, l, '#8c8c8c', views); }

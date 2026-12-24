@@ -22,14 +22,15 @@ export class EngineSound {
     this.breath = c.createBiquadFilter(); this.breath.type = 'bandpass'; this.breath.Q.value = 1.4; this.breathGain = c.createGain(); this.breathGain.gain.value = 0; n.connect(this.breath).connect(this.breathGain).connect(this.master);
   }
   update(car: Car, on: boolean) {
-    if (!this.ctx) return; const t = this.ctx.currentTime, f = car.rpm / 30;
+    // A battery car has no firing note: a faint motor whine, three octaves up.
+    if (!this.ctx) return; const ev = car.spec.box === 'ev' && !car.spec.hybrid, t = this.ctx.currentTime, f = (car.rpm / 30) * (ev ? 8 : 1);
     // A four-cylinder sings at its firing rate, with the octave above and a quiet octave below: never a musical fifth.
     [1, 0.5, 2].forEach((m, i) => this.osc[i].frequency.setTargetAtTime(f * m, t, 0.03));
     // A car's own voice: the note goes quiet while the gearbox is between gears, hardens above 3,500 rpm and breathes under load.
     const v = car.spec.voice, load = car.throttle * (v && car.shifting ? 0.3 : 1), high = Math.min(1, Math.max(0, (car.rpm - 3500) / 2500));
     this.sub.gain.setTargetAtTime(v ? v.sub : 0.6, t, 0.1); this.rasp.frequency.setTargetAtTime(f * 3, t, 0.03); this.raspGain.gain.setTargetAtTime(v ? v.rasp * high * (0.35 + 0.65 * load) * 0.3 : 0, t, 0.06);
     this.breath.frequency.setTargetAtTime(280 + car.rpm * 0.11, t, 0.05); this.breathGain.gain.setTargetAtTime(v && on ? v.intake * load * (0.25 + 0.75 * car.rpm / car.spec.redline) * 0.09 : 0, t, 0.07);
-    this.lp.frequency.setTargetAtTime((260 + car.rpm * 0.16 + load * 900) * (v?.bright ?? 1), t, 0.05); this.out.gain.setTargetAtTime(on ? 0.05 + load * 0.09 : 0, t, 0.08); this.road.gain.setTargetAtTime(on ? Math.min(0.12, Math.abs(car.vx) * 0.004) : 0, t, 0.1);
+    this.lp.frequency.setTargetAtTime((260 + car.rpm * 0.16 + load * 900) * (v?.bright ?? 1), t, 0.05); this.out.gain.setTargetAtTime(on ? (0.05 + load * 0.09) * (ev ? 0.12 : 1) : 0, t, 0.08); this.road.gain.setTargetAtTime(on ? Math.min(0.12, Math.abs(car.vx) * 0.004) : 0, t, 0.1);
   }
   stripe(speed: number, delay: number, rear: boolean) { if (this.ctx) thump(this.ctx, this.master, this.noise, this.ctx.currentTime + 0.005 + delay, speed, rear); }
   /** Bodywork knock: a dull thud with a short crunch, louder with speed. */

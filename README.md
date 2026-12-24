@@ -54,3 +54,9 @@ Drive either road, either way. The divider opens about every 600 m for crossing 
 ## Credits
 
 Road and building data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Elevation from [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). Car names belong to their makers, who are not affiliated with this project.
+
+## The thirteen newer cars
+
+Tesla Model 3 Performance and Model Y L Premium, Perodua Ativa AV, Mazda CX-3, CX-5 2.5T and MX-5 RF, Jetour T1, T2 and T2 i-DM, Proton X50 Flagship, Honda Civic Type R, Toyota GR Yaris and GR Supra, each at the top specification sold in Malaysia (`src/cars.ts`). Power, torque, weight, tyres, size and turning radius are the published figures; what the sheets do not give is estimated and marked in the comment above them. `awd` splits the drive between both axles, a battery car has one gear and a faint motor whine, and the T2 i-DM runs on the hybrid model with a large battery. The Type R is a manual in life; here it changes gear for you.
+
+Their bodies are not hand-shaped. `src/more.ts` stretches one of three hand-built bodies (Civic, HR-V, X70) to each car's length, width, height and wheelbase, slides the cabin back or squares the body off where needed, and paints each car's own face, tail lamps and launch colour on it. Proportions and colour are right; the fine surfacing is the donor's, so the MX-5, Supra and GR Yaris in particular are approximations (the GR Yaris still has four doors).

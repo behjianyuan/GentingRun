@@ -94,7 +94,7 @@ export class Car {
   }
 
   private step(dt: number, c: Controls) {
-    const { kg: M, wb: L, eff, rwd } = this.spec, { mu: MU, stiff, sens, rack } = this.ch, A = L * (1 - this.ch.front), B = L - A, IZ = M * this.ch.yaw;
+    const { kg: M, wb: L, eff, rwd, awd } = this.spec, { mu: MU, stiff, sens, rack } = this.ch, A = L * (1 - this.ch.front), B = L - A, IZ = M * this.ch.yaw;
     let th = clamp(c.throttle, 0, 1), br = clamp(c.brake, 0, 1);
     if (br > 0.1 && th < 0.1 && this.vx < 0.4) this.reverse = true;
     if (th > 0.1 && this.vx > -0.4) this.reverse = false;
@@ -127,7 +127,8 @@ export class Car {
     }
     // Driven rear wheels have stability control: it holds back power by as much grip as the bend is using.
     const spare = Math.sqrt(Math.max(0.1, 1 - (this.ay / (MU * G)) ** 2));
-    const Fxf = clamp((rwd ? 0 : drive) - dir * bf * 0.65, -Fzf * MU * 0.97, Fzf * MU * 0.92), Fxr = clamp((rwd ? drive : 0) - dir * bf * 0.35, -Fzr * MU * 0.8, Fzr * MU * (rwd ? 0.92 * spare : 0.8));
+    const share = awd ? 0.45 : rwd ? 0 : 1; // part of the drive that goes to the front wheels
+    const Fxf = clamp(drive * share - dir * bf * 0.65, -Fzf * MU * 0.97, Fzf * MU * 0.92), Fxr = clamp(drive * (1 - share) - dir * bf * 0.35, -Fzr * MU * 0.8, Fzr * MU * (rwd || awd ? 0.92 * spare : 0.8));
 
     let Fyf = 0, Fyr = 0, af = 0, ar = 0;
     if (v > 0.5) {
