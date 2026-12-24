@@ -54,7 +54,7 @@ npm run dev
 | Brake, then reverse | S or Down | Brake, right side |
 | Steer | A, D or Left, Right | Arrow buttons, left side |
 
-Drive either road, either way. The divider opens about every 600 m for crossing over or turning round, and the two roads join at the top and bottom, so the drive never has to end. The toll is on the way up only. C moves the view to the driver's seat and back, G switches a car with gears to manual shifting (E up, Q down; keyboard only), R puts the car back on the road, M mutes, Esc returns to the menu.
+Drive either road, either way. The divider opens about every 600 m for crossing over or turning round, and the two roads join at the top and bottom, so the drive never has to end. The toll is on the way up only. C moves the view to the driver's seat and back, G switches a car with gears to manual shifting (E up, Q down; keyboard only), R puts the car back on the road, M mutes, Esc returns to the menu. Each car has its own cockpit there (`src/cockpit.ts`): steering wheel, instruments, centre screen, dashboard trim, vents, console and gear selector follow photographs of the Malaysian right-hand-drive model, and the wheel turns as you steer.
 
 ## How it works
 
