@@ -1,0 +1,17 @@
+import { expect, test } from 'vitest';
+import { Car } from './car';
+import { CARS } from './cars';
+import { clamp, Path } from './path';
+
+test('braking hard in the middle of a bend slows the car without spinning it', () => {
+  const R = 60, ring = new Path(Array.from({ length: 600 }, (_, i) => [R * Math.cos((i * 4) / R), 0, R * Math.sin((i * 4) / R)]).flat(), 4);
+  for (const id of ['s70', 'ativa', 'supra', 'tesla-3']) {
+    const c = new Car(ring, CARS.find((q) => q.id === id)!), v = 60 / 3.6; c.place(8, 0); c.vx = v; let th = 0.3, worst = 0;
+    for (let t = 0; t < 9; t += 1 / 60) { // five seconds settled in the bend, then the brake pedal to the floor
+      const p = ring.at(c.s), steer = clamp(Math.atan2(Math.sin(p.psi - c.psi), Math.cos(p.psi - c.psi)) * 2.5 - c.lat * 0.25, -1, 1); th = clamp(th + (v - c.vx) * 0.02, 0, 1);
+      c.update(1 / 60, t < 5 ? { throttle: th, brake: 0, steer } : { throttle: 0, brake: 1, steer });
+      if (t >= 5 && c.vx > 8) worst = Math.max(worst, Math.abs(Math.atan2(c.vy, c.vx)) * 57.3); // how far the car points away from where it is going
+    }
+    expect(worst, id).toBeLessThan(12); expect(c.vx, id).toBeLessThan(1);
+  }
+});

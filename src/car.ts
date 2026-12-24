@@ -130,15 +130,18 @@ export class Car {
     drive *= clamp((this.vmax - this.vx) * 1.2, 0, 1);
     if (th < 0.05 && v > 2) drive -= (0.006 * this.rpm * Math.min(ratio, 14)) / this.rw; // engine braking
     if (this.reverse) drive = -drive;
-    const dir = Math.sign(this.vx) || 0, bf = br * PEDAL * W;
+    // Anti-lock brakes in a bend: they take no more grip than the bend leaves spare, so braking mid-corner slows the car instead of sliding it.
+    const spare = Math.sqrt(Math.max(0.1, 1 - (this.ay / (MU * G)) ** 2));
+    const dir = Math.sign(this.vx) || 0, bf = Math.min(br * PEDAL * W, W * MU * spare * 0.75);
     if (hybrid) { // the battery drains when the motor asks for more than the engine makes, and fills from spare engine power and from braking
       const P = (Math.max(0, drive) * v) / eff / 1000, Pe = hybrid.engine * 0.7457, spare = P > Pe ? Pe - P : th > 0.05 ? Math.min(18, (Pe - P) * 0.5) : v > 2 ? 8 : 0;
       this.soc = clamp(this.soc + ((spare + Math.min(45, (bf * 0.6 * v) / 1000)) * dt) / hybrid.kJ, 0, 1);
     }
-    // Driven rear wheels have stability control: it holds back power by as much grip as the bend is using.
-    const spare = Math.sqrt(Math.max(0.1, 1 - (this.ay / (MU * G)) ** 2));
+    // Traction control on the driven wheels: it holds back power by as much grip as the bend is using.
     const share = awd ? 0.45 : rwd ? 0 : 1; // part of the drive that goes to the front wheels
-    const Fxf = clamp(drive * share - dir * bf * 0.65, -Fzf * MU * 0.97, Fzf * MU * 0.92), Fxr = clamp(drive * (1 - share) - dir * bf * 0.35, -Fzr * MU * 0.8, Fzr * MU * (rwd || awd ? 0.92 * spare : 0.8));
+    // Brake force follows the load on each axle, as electronic brake distribution does: a fixed split overworks the unloaded rear tyres and spins the car when you brake in a bend.
+    const nose = Fzf / (Fzf + Fzr);
+    const Fxf = clamp(drive * share - dir * bf * nose, -Fzf * MU * 0.97, Fzf * MU * 0.92 * spare), Fxr = clamp(drive * (1 - share) - dir * bf * (1 - nose), -Fzr * MU * 0.8, Fzr * MU * (rwd || awd ? 0.92 * spare : 0.8));
 
     let Fyf = 0, Fyr = 0, af = 0, ar = 0;
     if (v > 0.5) {
