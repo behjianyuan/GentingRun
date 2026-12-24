@@ -75,7 +75,13 @@ export class Sheet {
   /** Sets a lamp back into the body. The outline is [u, v] on the surface; whatever is painted inside it ends up on the floor of the recess. */
   lamp = (uv: number[][]) => { const n = uv.length, out: number[][] = []; for (let i = 0; i < n; i++) { const at = (j: number) => uv[(j + n) % n], p = at(i), q = at(i + 1), o = p[2] ? p : at(i - 1), r = q[2] ? q : at(i + 2); for (let s = 0; s < 8; s++) { const t = s / 8, a = (1 - t) ** 3, b = 3 * t * (1 - t) ** 2, c = 3 * t * t * (1 - t), e = t ** 3; out.push([0, 1].map((k) => a * p[k] + b * (p[k] + (q[k] - o[k]) / 6) + c * (q[k] - (r[k] - p[k]) / 6) + e * q[k]).concat(1)); } } this.lamps.push(out); };
   /** The same for an outline drawn as it is seen: [z, y] in the rear view, or [x, y, sharp, 1] where it runs round onto the flank. from is the row where the back of the car begins. */
-  lampSeen = (pts: number[][], from: number) => { const grid: number[][] = []; for (let u = from - 2; u <= this.rows.length - 1; u += 0.04) for (let v = 0; v <= 3.4; v += 0.04) grid.push([u, v, ...surface(this.rows, u, v)]); this.lamp(pts.map(([a, y, c, flank]) => { let best = grid[0], d = 9; for (const q of grid) { if (flank ? q[1] < 2 : q[0] < from || q[1] > 2.7) continue; const e = (q[flank ? 2 : 4] - a) ** 2 + (q[3] - y) ** 2; if (e < d) { d = e; best = q; } } return [best[0], best[1], c ?? 0]; })); };
+  lampSeen = (pts: number[][], from: number) => this.lamp(this.seen(pts, from));
+  /** Raised light bars and rings standing on the floor of a lamp recess: a line of [u, v] and a thickness, or a centre and a radius, in metres. */
+  readonly bars: { line: number[][]; r: number }[] = []; readonly rings: number[][] = [];
+  bar = (line: number[][], r = 0.008) => { this.bars.push({ line, r }); };
+  ring = (u: number, v: number, r: number) => { this.rings.push([u, v, r]); };
+  /** [u, v] for points given as they are seen, as lampSeen takes them. */
+  seen = (pts: number[][], from: number) => { const grid: number[][] = []; for (let u = from - 2; u <= this.rows.length - 1; u += 0.04) for (let v = 0; v <= 3.4; v += 0.04) grid.push([u, v, ...surface(this.rows, u, v)]); return pts.map(([a, y, c, flank]) => { let best = grid[0], d = 9; for (const q of grid) { if (flank ? q[1] < 2 : q[0] < from || q[1] > 2.7) continue; const e = (q[flank ? 2 : 4] - a) ** 2 + (q[3] - y) ** 2; if (e < d) { d = e; best = q; } } return [best[0], best[1], c ?? 0]; }); };
   /** Unpainted black plastic: dull, without lacquer. */
   matt = (view: View, p: number[][]) => { this.fill(this.g, view, p, '#131517'); this.fill(this.gloss, view, p, '#24b400'); };
   /** Plastic surrounds around all four wheels. */
@@ -127,11 +133,16 @@ export function wheel(t: CarSpec['tyre'], rim: Design['rim'], side: number) {
 }
 
 export interface Built { body: THREE.Object3D[]; wheels: { x: number; y: number; z: number; mesh: THREE.Object3D }[]; lamp: THREE.MeshStandardMaterial; brake: THREE.MeshStandardMaterial; glow: THREE.MeshStandardMaterial[]; stop: THREE.MeshStandardMaterial[] }
-const sheets = new Map<string, { map: THREE.Texture; glow: THREE.Texture; gloss: THREE.Texture; mask: THREE.Texture; lamps: number[][][]; bowl?: THREE.Texture }>();
+const sheets = new Map<string, { map: THREE.Texture; glow: THREE.Texture; gloss: THREE.Texture; mask: THREE.Texture; lamps: number[][][]; bars: Sheet['bars']; rings: number[][]; bowl?: THREE.Texture }>();
 /** Floors and walls of the lamp recesses: the surface under each outline, set back, carrying the lamp as it was painted. */
-function recesses(d: Design, lamps: number[][][], floor: THREE.Material, wall: THREE.Material) {
+function recesses(d: Design, { lamps, bars, rings }: { lamps: number[][][]; bars: Sheet['bars']; rings: number[][] }, floor: THREE.Material, wall: THREE.Material, light: THREE.Material) {
   const V = (p: P3) => new THREE.Vector3(...p), rows = d.rows, core = new THREE.Vector3(d.tailX + 1.1, 0.7, 0), D = 0.024, max = rows.length - 1, pos: number[] = [], nor: number[] = [], uv: number[] = [], wp: number[] = [];
   const out = (n: THREE.Vector3, p: THREE.Vector3) => { n.normalize(); if (n.dot(p.clone().sub(core)) < 0) n.negate(); return n; };
+  const on = (u: number, v: number) => { const p = V(surface(rows, u, v)), n = out(V(surface(rows, Math.min(max, u + 0.03), v)).sub(V(surface(rows, u - 0.03, v))).cross(V(surface(rows, u, v + 0.03)).sub(V(surface(rows, u, Math.max(0, v - 0.03))))), p); return { p, n }; }, more: THREE.Object3D[] = [], flip = (q: THREE.Vector3, s: number) => new THREE.Vector3(q.x, q.y, q.z * s);
+  for (const s of [1, -1]) {
+    for (const { line, r } of bars) more.push(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line.map(([u, v]) => { const { p, n } = on(u, v); return flip(p.addScaledVector(n, r * 0.5 - D), s); })), line.length * 10, r, 8), light));
+    for (const [u, v, r] of rings) { const { p, n } = on(u, v), unit = new THREE.Group(); unit.position.copy(flip(p.clone().addScaledVector(n, 0.006 - D), s)); unit.lookAt(unit.position.clone().add(flip(n, s))); unit.add(new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.2, 10, 40), light), new THREE.Mesh(new THREE.TorusGeometry(r * 1.32, r * 0.2, 10, 40), wall), new THREE.Mesh(new THREE.SphereGeometry(r * 0.45, 16, 10).scale(1, 1, 0.5), wall)); more.push(unit); }
+  }
   for (const line of lamps) {
     const us = line.map((q) => q[0]), vs = line.map((q) => q[1]), u0 = Math.min(...us) - 0.12, u1 = Math.min(max, Math.max(...us) + 0.12), v0 = Math.max(0, Math.min(...vs) - 0.12), v1 = Math.max(...vs) + 0.12, nu = Math.ceil((u1 - u0) / 0.07), nv = Math.ceil((v1 - v0) / 0.07);
     const P = Array.from({ length: nu + 1 }, (_, i) => Array.from({ length: nv + 1 }, (_, j) => V(surface(rows, u0 + ((u1 - u0) * i) / nu, v0 + ((v1 - v0) * j) / nv)))), at = (i: number, j: number) => P[Math.min(nu, Math.max(0, i))][Math.min(nv, Math.max(0, j))];
@@ -140,11 +151,11 @@ function recesses(d: Design, lamps: number[][][], floor: THREE.Material, wall: T
       const view: View = u0 + ((u1 - u0) * (i + 0.5)) / nu > d.tail && v0 + ((v1 - v0) * (j + 0.5)) / nv < 2.4 ? 'rear' : 'side';
       for (const [a, b] of [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]) { const p = P[i + a][j + b], n = N[i + a][j + b], [x, y] = place(view, [p.x, p.y, p.z * s]); pos.push(p.x - n.x * D, p.y - n.y * D, (p.z - n.z * D) * s); nor.push(n.x, n.y, n.z * s); uv.push(x / SIZE, 1 - y / SIZE); }
     }
-    const rim = line.map(([u, v]) => { const p = V(surface(rows, u, v)), n = out(V(surface(rows, Math.min(max, u + 0.03), v)).sub(V(surface(rows, u - 0.03, v))).cross(V(surface(rows, u, v + 0.03)).sub(V(surface(rows, u, Math.max(0, v - 0.03))))), p); return [p.clone().addScaledVector(n, 0.001), p.clone().addScaledVector(n, -D), v] as const; });
+    const rim = line.map(([u, v]) => { const { p, n } = on(u, v); return [p.clone().addScaledVector(n, 0.001), p.clone().addScaledVector(n, -D), v] as const; });
     for (const s of [1, -1]) rim.forEach((a, i) => { const b = rim[(i + 1) % rim.length]; if (a[2] < 0.03 && b[2] < 0.03) return; for (const q of [a[0], b[0], a[1], a[1], b[0], b[1]]) wp.push(q.x, q.y, q.z * s); }); // no wall down the middle of a lamp that crosses the car
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); w.computeVertexNormals(); return [new THREE.Mesh(g, floor), new THREE.Mesh(w, wall)];
+  const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); w.computeVertexNormals(); return [new THREE.Mesh(g, floor), new THREE.Mesh(w, wall), ...more];
 }
 export function buildBody(d: Design, s: CarSpec): Built {
   const R = tyreRadius(s.tyre), AX = s.wb / 2, hub = R + 0.01, key = d.key + s.paint.hex; let t = sheets.get(key);
@@ -154,7 +165,7 @@ export function buildBody(d: Design, s: CarSpec): Built {
       for (const l of k.lamps) { g.globalCompositeOperation = 'destination-out'; k.wrap(g, l, '#000', views); g.globalCompositeOperation = 'source-over'; k.wrap(g, l, '', views, ['#070203', 5]); k.wrap(k.mask, l, '#8c8c8c', views); }
       bowl = new THREE.CanvasTexture(c); bowl.colorSpace = THREE.SRGBColorSpace; bowl.anisotropy = 8;
     }
-    const tex = (c: Ctx, color: boolean) => { const q = new THREE.CanvasTexture(c.canvas); if (color) q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 8; return q; }; t = { map: tex(k.g, true), glow: tex(k.e, true), gloss: tex(k.gloss, false), mask: tex(k.mask, false), lamps: k.lamps, bowl }; sheets.set(key, t); }
+    const tex = (c: Ctx, color: boolean) => { const q = new THREE.CanvasTexture(c.canvas); if (color) q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 8; return q; }; t = { map: tex(k.g, true), glow: tex(k.e, true), gloss: tex(k.gloss, false), mask: tex(k.mask, false), lamps: k.lamps, bars: k.bars, rings: k.rings, bowl }; sheets.set(key, t); }
   // Gloss sheet: red is lacquer, green is roughness, blue is metal flake.
   const out: THREE.Object3D[] = [], coat = (more = {}) => new THREE.MeshPhysicalMaterial({ map: t.map, roughnessMap: t.gloss, metalnessMap: t.gloss, clearcoatMap: t.gloss, alphaTest: 0.5, shadowSide: THREE.DoubleSide, ...DEEP, metalness: s.paint.metal * 6.1, ...more });
   const lamp = coat({ emissiveMap: t.glow, emissive: '#fff4d8', emissiveIntensity: 0.9 }), brake = coat({ emissiveMap: t.glow, emissive: '#ff1a12', emissiveIntensity: 0.25 });
@@ -184,6 +195,6 @@ export function buildBody(d: Design, s: CarSpec): Built {
   }
   if (d.spoiler) { const c = new THREE.CatmullRomCurve3(d.spoiler.map((p) => new THREE.Vector3(...p))); const g = new THREE.TubeGeometry(c, 60, 0.02, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = 1 - Math.min(1, Math.max(0, (Math.abs(p.getZ(i)) - 0.4) / 0.13)); p.setX(i, p.getX(i) + (p.getY(i) > d.spoiler[Math.floor(d.spoiler.length / 2)][1] ? -0.028 * q : 0.02)); } g.computeVertexNormals(); add(g, gloss); }
   const more = d.parts?.(); if (more) out.push(...more.parts); const stop = more?.stop ?? [];
-  if (t.bowl) { const floor = std('#ffffff', 0.35, 0.2, { map: t.bowl, alphaTest: 0.5, emissiveMap: t.glow, emissive: '#ff1a12', emissiveIntensity: 0.25, side: THREE.DoubleSide }); out.push(...recesses(d, t.lamps, floor, new THREE.MeshPhysicalMaterial({ color: '#0a0405', roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide }))); stop.push(floor); }
+  if (t.bowl) { const floor = std('#ffffff', 0.35, 0.2, { map: t.bowl, alphaTest: 0.5, emissiveMap: t.glow, emissive: '#ff1a12', emissiveIntensity: 0.25, side: THREE.DoubleSide }); const light = std('#b3161c', 0.3, 0, { emissive: '#ff1a12', emissiveIntensity: 0.25 }); out.push(...recesses(d, t, floor, new THREE.MeshPhysicalMaterial({ color: '#0a0405', roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide }), light)); stop.push(floor, light); }
   return { glow: more?.glow ?? [], stop, body: out, wheels: [[AX, -1], [AX, 1], [-AX, -1], [-AX, 1]].map(([x, z]) => ({ x, y: R, z: (z * s.track[x > 0 ? 0 : 1]) / 2, mesh: wheel(x < 0 && s.rear ? s.rear : s.tyre, d.rim, z) })), lamp, brake };
 }
