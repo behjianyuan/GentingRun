@@ -5,6 +5,7 @@ import { bestKey, loadBest, poseAt, Recorder, Run, saveBest } from './best';
 import { autopilot, Car } from './car';
 import { CarModel, CUSTOM } from './carModel';
 import { CARS } from './cars';
+import { chase } from './chase';
 import { bendBars, makeRumble, rumbleStrips, strikes } from './rumble';
 import { Daytime, DAYTIMES, MOODS } from './daytime';
 import { Gauges } from './gauges';
@@ -124,12 +125,12 @@ async function boot() {
       eye.set(car.x + fx * lx - fz * side, car.y + up + slope * lx, car.z + fz * lx + fx * side); look.set(eye.x + fx * 10, eye.y + slope * 10 - 0.75, eye.z + fz * 10);
     } else {
       camYaw = snap ? car.psi : camYaw + angDiff(car.psi, camYaw) * (1 - Math.exp(-dt * (3.2 + v * 0.12)));
-      const d = (5.3 + Math.max(0, 1.1 - cam.aspect) * 4) + v * 0.045 + car.ax * 0.06, cx = Math.cos(camYaw), cz = Math.sin(camYaw);
-      tmp.set(car.x - cx * d, car.y + 2.05 - slope * d, car.z - cz * d); eye.x = tmp.x; eye.z = tmp.z; eye.y = snap ? tmp.y : eye.y + (tmp.y - eye.y) * (1 - Math.exp(-dt * 12));
-      look.set(car.x + cx * 7, car.y + 1.05 + slope * 7, car.z + cz * 7);
+      const { d, up, ahead, y } = chase(car.spec.l, car.spec.h, cam.aspect, v, car.ax), cx = Math.cos(camYaw), cz = Math.sin(camYaw);
+      tmp.set(car.x - cx * d, car.y + up - slope * d, car.z - cz * d); eye.x = tmp.x; eye.z = tmp.z; eye.y = snap ? tmp.y : eye.y + (tmp.y - eye.y) * (1 - Math.exp(-dt * 12));
+      look.set(car.x + cx * ahead, car.y + y + slope * ahead, car.z + cz * ahead);
     }
     shake = Math.max(shake * Math.exp(-dt * 7), Math.min(0.22, car.impact * 0.05)); cam.position.copy(eye); cam.position.y = Math.max(cam.position.y + (Math.random() - 0.5) * shake, ground.at(eye.x, eye.z).y + (inside && state === 'drive' && CUSTOM[car.spec.id] ? 0.3 : 0.9)); cam.position.x += (Math.random() - 0.5) * shake;
-    cam.lookAt(look); const seat = inside && state === 'drive', f = seat ? 68 : 60 + v * 0.42, near = seat ? 0.12 : 0.3; if (Math.abs(f - cam.fov) > 0.05 || cam.near !== near) { cam.fov = f; cam.near = near; cam.updateProjectionMatrix(); } snap = false; return along;
+    cam.lookAt(look); const seat = inside && state === 'drive', f = seat ? 68 : chase(car.spec.l, car.spec.h, cam.aspect, v).fov, near = seat ? 0.12 : 0.3; if (Math.abs(f - cam.fov) > 0.05 || cam.near !== near) { cam.fov = f; cam.near = near; cam.updateProjectionMatrix(); } snap = false; return along;
   };
 
   // Yellow bars seen in Street View about 3.6 km and 10 km up; the red ones are before the roundabout.
