@@ -108,9 +108,12 @@ export function torque(c: CarSpec, rpm: number, hp = c.hp) {
 
 const chassisMade = new WeakMap<CarSpec, Chassis>();
 /**
- * Makers do not publish chassis figures, so they are worked out from what is published. A wide, low-profile tyre grips harder and
- * answers sooner; a tall body leans more, grips less and turns more lazily; a long wheelbase is slower to rotate; engine-over-front-wheels
- * cars carry about 61% of their weight on the nose, hybrids a little less, rear-drive cars half.
+ * Makers do not publish chassis figures, so they are worked out from what is published, and each is an estimate unless a car overrides it from a road test.
+ * mu: a wide, low-profile tyre grips harder, 0.92 to 1.05 across its width at its usual load; overrides are set so the car's measured skidpad figure comes out. stiff: and it answers sooner.
+ * front: engine-over-front-wheels cars carry about 61% of their weight on the nose, hybrids a little less, rear-drive cars half. cg: 39% of the roof height, 32% with a battery in the floor
+ * (from NHTSA's static stability factors, t/2h; the MX-5's is Car and Driver's measurement). yaw: Iz = 0.92·m·a·b, per kg. split: roll stiffness sits five points further forward than the weight,
+ * which is what makes a road car push wide before it spins. sens: a tyre loses 15% of its grip coefficient for each doubling of load (pDy2/pDy1 of Pacejka's 205/60R15).
+ * roll: 4 to 7 degrees of lean per g, more for a tall body.
  */
 export function chassisOf(c: CarSpec): Chassis {
   let k = chassisMade.get(c); if (k) return k;
@@ -119,5 +122,5 @@ export function chassisOf(c: CarSpec): Chassis {
   k.yaw ||= 0.92 * c.wb ** 2 * k.front * (1 - k.front); k.split ||= k.front + 0.05;
   chassisMade.set(c, k); return k;
 }
-/** Share of the engine's power that reaches the road. */
+/** Share of the engine's power that reaches the road, by gearbox and driven axle. Mid-range figures from the Bosch Automotive Handbook, not measured on these cars. A hybrid's engine power goes through a generator and the motor first, 0.87 of it. */
 export const driveline = (c: CarSpec) => (c.box === 'ev' ? 0.96 : c.box === 'cvt' ? 0.87 : c.box === 'dct' ? 0.93 : 0.91) - (c.awd ? 0.03 : c.rwd ? 0.02 : 0);

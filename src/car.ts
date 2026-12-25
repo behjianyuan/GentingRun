@@ -26,8 +26,8 @@ const thin = (h: number) => { const k = 1 - 2.25577e-5 * clamp(h, 0, 5000); retu
 
 /** Full lock follows from the published turning radius, measured at the outer front wheel. */
 const fullLock = (c: CarSpec) => Math.atan(c.wb / (Math.sqrt(c.turn ** 2 - c.wb ** 2) - c.track[0] / 2));
-/** The most the keys can steer: all of it when slow, at speed only what the tyres can use, so a held key corners at the grip limit instead of far past it. */
-const maxLock = (c: CarSpec, v: number) => Math.min(fullLock(c), Math.atan((c.wb * chassisOf(c).mu * G * 1.05) / Math.max(1, v * v)) + 0.035); // the 0.035 is the slip the front tyres need to reach their grip: without it the car cannot use its tyres at speed
+/** A driver model, not a force: a key is on or off, so this stands in for the hands of a driver who winds on no more lock than the tyres can use, as speed-sensitive steering also does. The most the keys can steer: all of it when slow, at speed only what the tyres can use, so a held key corners at the grip limit instead of far past it. */
+const maxLock = (c: CarSpec, v: number) => Math.min(fullLock(c), Math.atan((c.wb * chassisOf(c).mu * G * 1.05) / Math.max(1, v * v)) + 0.035); // ponytail: the 1.05 and the 0.035 rad of slip are set by hand so a held key corners at the limit; the real figure is the tyre's peak slip angle, which varies with load
 
 /** Dynamic bicycle model: tyre slip, weight transfer, hill gravity and an automatic gearbox. */
 export class Car {
@@ -96,7 +96,7 @@ export class Car {
       this.gear = 1; const want = pedal < 0.05 && th < 0.3 ? IDLE : h ? 1100 + th * (300 + on * 2900) + on * Math.abs(this.vx) * 28 : 1300 + th * 2700 + Math.abs(this.vx) * 32; this.rpm += (Math.min(want, c.redline) - this.rpm) * Math.min(1, dt * 2.2); return c.final;
     }
     if (c.box === 'cvt') { // hold the engine where it makes the power being asked for
-      this.gear = 1; const want = 1250 + th ** 1.3 * (c.hpRpm - 1250) * clamp(0.5 + Math.abs(this.vx) / 60, 0, 1);
+      this.gear = 1; const want = 1250 + th ** 1.3 * (c.hpRpm - 1250) * clamp(0.5 + Math.abs(this.vx) / 60, 0, 1); // ponytail: a CVT flat out starts near half its rev range and reaches its power revs by about 110 km/h; the shape is typical, the two numbers are not any maker's map
       const ratio = clamp(want / Math.max(wheel * c.final, 1), c.gears[1], c.gears[0]), target = Math.max(wheel * ratio * c.final, IDLE + pedal * 1500);
       this.rpm += (Math.min(target, c.redline) - this.rpm) * Math.min(1, dt * 5); return ratio * c.final;
     }
@@ -131,7 +131,7 @@ export class Car {
     const v = Math.abs(this.vx), lock = maxLock(this.spec, v);
     const swing = Math.min(rack, lock / 0.2); // at speed the wheel takes a fifth of a second to wind on, as quick hands do, not an instant
     this.steer += clamp(c.steer * lock * (1 - this.tail) - this.steer, -swing * dt, swing * dt); // the keys lose their steering while the tail is sliding, as if the driver were catching it
-    // Understeer control, the other half of stability control: with the wheel held hard over and the tyres already at their limit,
+    // Understeer control, the other half of electronic stability control (ESC): with the wheel held hard over and the tyres already at their limit,
     // the car is being asked to turn tighter than it can at this speed. It eases the power off and brakes, so the bend tightens.
     const scrub = v > 6 ? clamp((Math.abs(c.steer) - 0.8) / 0.2, 0, 1) * clamp(((v * Math.abs(this.r)) / (MU * G) - 0.55) / 0.15, 0, 1) * clamp((0.45 * fullLock(this.spec)) / lock - 1, 0, 1) : 0; th *= 1 - scrub; this.throttle = th;
 
@@ -171,14 +171,14 @@ export class Car {
     const spin = (4 * 35 * this.rw ** 3) / this.rw ** 2, crank = locked ? ((this.spec.box === 'ev' ? 0.06 : 0.1 + 0.05 * litres) * ratio * ratio) / this.rw ** 2 : 0; // ponytail: wheel inertia 35·r³ (1.1 kg·m² at 0.32 m) and engine inertia 0.1 + 0.05 per litre are typical figures, not these cars' own
     drive -= crank * this.ax * Math.sign(this.vx || 1);
     if (this.reverse) drive = -drive;
-    // Anti-lock brakes in a bend: they take no more grip than the bend leaves spare, so braking mid-corner slows the car instead of sliding it.
+    // Anti-lock brakes with cornering brake control (ABS, CBC): they take no more grip than the bend leaves spare, so braking mid-corner slows the car instead of sliding it.
     const spare = Math.sqrt(Math.max(0.1, 1 - (this.ay / (MU * G)) ** 2));
     const dir = Math.sign(this.vx) || 0, bf = Math.min(br * PEDAL * W, W * MUX * spare * ABS);
     if (hybrid) { // the battery drains when the motor asks for more than the engine makes, and fills from spare engine power and from braking
       const P = (Math.max(0, drive) * v) / eff / 1000, Pe = hybrid.engine * 0.7457 * breath * 0.87, spare = P > Pe ? Pe - P : th > 0.05 ? Math.min(18, (Pe - P) * 0.5) : v > 2 ? 8 : 0;
       this.soc = clamp(this.soc + ((spare + Math.min(45, (bf * 0.6 * v) / 1000)) * dt) / hybrid.kJ, 0, 1);
     }
-    // Traction control on the driven wheels: it holds back power by as much grip as the bend is using.
+    // Traction control (TCS) on the driven wheels: it holds back power by as much grip as the bend is using.
     const pull = TC * spare;
     const share = awd ? 0.45 : rwd ? 0 : 1; // part of the drive that goes to the front wheels
     // Brake force follows the load on each axle, as electronic brake distribution does: a fixed split overworks the unloaded rear tyres and spins the car when you brake in a bend.
@@ -198,7 +198,7 @@ export class Car {
     }
     this.slip = v > 3 ? clamp((Math.max(Math.abs(af), Math.abs(ar)) - 0.075) * 7, 0, 1) : 0;
 
-    // Stability control, which every one of these cars has: when the tail slides, or the car turns faster than the steering asks,
+    // Electronic stability control (ESC), which every one of these cars has. Its target is the textbook one, r = v·δ / (L (1 + v²/vch²)) held within μg/v, with vch = 20 m/s (van Zanten, SAE 950759): when the tail slides, or the car turns faster than the steering asks,
     // it brakes one wheel to pull the car straight. That costs a little speed.
     const yawMax = (MU * G) / Math.max(v, 5), asked = clamp((this.vx * Math.tan(this.steer)) / (L * (1 + 0.0025 * v * v)), -yawMax, yawMax);
     // tail: how far the rear tyres are past their peak, 0 to 1. The further they are, the less turning the car is allowed, down to none.
