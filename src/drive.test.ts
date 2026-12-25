@@ -34,6 +34,24 @@ describe.each(CARS)('$name $variant', (spec) => {
     const target = spec.sprint ?? spec.sprintEst; if (target) expect(Math.abs(sprint - target)).toBeLessThan(0.5); if (spec.top) expect(Math.abs(c.kmh - spec.top)).toBeLessThan(6);
     expect(h.kmh).toBeLessThan(c.kmh); expect(h.kmh).toBeGreaterThan(60);
   });
+  it('stops and coasts like a real car', () => {
+    // 100-0 km/h on a dry road: magazines measure 34 to 44 m for family cars and 30 to 36 m for sports cars on summer tyres (auto motor und sport, Car and Driver's 70-0 mph scaled, WapCar).
+    const b = new Car(line(0), spec); b.place(4, 0); b.vx = 100 / 3.6; const s0 = b.s; while (b.vx > 0.3) b.update(1 / 60, { throttle: 0, brake: 1, steer: 0 }); expect(b.s - s0).toBeGreaterThan(30); expect(b.s - s0).toBeLessThan(44);
+    // Coasting at 100 km/h with a breath of throttle, so nothing but air and tyres slows the car: ½ρ·Cd·A·v² + f·m·g comes to 0.025 to 0.05 g for a road car.
+    if (spec.box !== 'ev') { const k = new Car(line(0), spec); k.place(4, 0); k.vx = 102 / 3.6; run(k, 1, () => ({ throttle: 0.06, brake: 0, steer: 0 })); const v = k.vx; run(k, 2, () => ({ throttle: 0.06, brake: 0, steer: 0 })); const g = (v - k.vx) / 2 / 9.81; expect(g).toBeGreaterThan(0.01); expect(g).toBeLessThan(0.05); } // the low end is a big engine, whose breath of throttle gives some of it back
+  });
+});
+it('matches instrumented tests of the real cars: quarter mile and steady cornering', () => {
+  /** Standing quarter mile from a timed start: seconds and km/h at the line. */
+  const quarter = (id: string) => { const c = new Car(line(0), CARS.find((q) => q.id === id)!); c.place(4, 0); run(c, 1, () => ({ ...flatOut, brake: 1 })); const s0 = c.s; let t = 0; while (c.s - s0 < 402.3) { c.update(1 / 60, flatOut); t += 1 / 60; } return { t, kmh: c.kmh }; };
+  // Car and Driver (Supra 2020, Civic Type R 2022, Model 3 Performance 2024, Civic 1.5T 2022), Cars.com (330i xDrive 2019), MotorTrend (CX-3 2016). American times leave out the first foot of travel, about 0.3 s.
+  for (const [id, secs, trap] of [['supra', 12.3, 182], ['civic-type-r', 13.5, 171], ['tesla-3', 11.0, 201], ['bmw330i', 14.17, 160], ['cx3', 16.6, 134], ['civic-rs', 15.8, 0]] as const) { const q = quarter(id); expect(Math.abs(q.t - secs), id).toBeLessThan(0.7); if (trap) expect(Math.abs(q.kmh - trap), id).toBeLessThan(8); }
+  /** The most sideways g the car holds round a 45 m circle, the skidpad of a road test. */
+  const R = 45, ring = new Path(Array.from({ length: 600 }, (_, i) => [R * Math.cos((i * 4) / R), 0, R * Math.sin((i * 4) / R)]).flat(), 4);
+  const skid = (id: string) => { const r = new Car(ring, CARS.find((q) => q.id === id)!); r.place(8, 0); r.vx = 10; let g = 0; for (let t = 0; t < 60 && Math.abs(r.lat) < 1.5; t += 1 / 60) { const steer = Math.max(-1, Math.min(1, -r.lat * 0.5 - Math.sin(r.psi - ring.at(r.s).psi) * 4)); r.update(1 / 60, { throttle: r.vx < 10 + t * 0.3 ? 0.6 : 0, brake: 0, steer }); g = Math.max(g, (r.vx * r.vx + r.vy * r.vy) / (R + r.lat) / 9.81); } return g; };
+  // Car and Driver: 330i 0.94 g, Model 3 Performance 0.92 (Edmunds 0.97), CX-5 Turbo 0.78, Civic Type R 1.02, Supra 1.07; Edmunds: Model Y 0.89.
+  for (const [id, g] of [['bmw330i', 0.94], ['tesla-3', 0.95], ['cx5', 0.78], ['civic-type-r', 1.02], ['supra', 1.07], ['tesla-y', 0.89]] as const) expect(Math.abs(skid(id) - g), id).toBeLessThan(0.08);
+  for (const c of CARS) { const g = skid(c.id); expect(g, c.id).toBeGreaterThan(0.68); expect(g, c.id).toBeLessThan(1.15); } // economy tyres on a tall body to track-day tyres on a low one
 });
 it('each kind of engine pulls away in its own way', () => {
   /** Seconds to 30, 60 and 100 km/h from rest, and the pull in g around 0.3, 1.0 and 1.3 s, with the pedal pressed as the game presses it. */
