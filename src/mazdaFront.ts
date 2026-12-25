@@ -123,25 +123,37 @@ export function mazdaFront(rows: Row[], body: Body) {
  * Tail lamps as real parts: an opening in the skin, a ribbed red bowl set back inside it, two rings of light standing
  * proud of the bowl, a line of light under the top edge and a smoked cover. The outline is [row, line] on the body surface.
  */
-const TAIL = [[18.12, 0.62, 1], [17.95, 1.2], [17.5, 1.88], [16.6, 2.24], [15.5, 2.34, 1], [16.7, 2.5], [17.8, 2.34], [18.42, 1.9], [18.66, 1.25], [18.52, 0.7, 1]], RINGS = [[18.4, 1.0], [18.16, 1.55]], SPAN = [15.3, 18.9, 0.45, 2.7], CORE: P3 = [-1.3, 0.7, 0];
-const tailLine = () => sample(TAIL, true, 8);
-export function tailOpenings(k: Sheet) { const line = tailLine().map(([u, v]) => [u, v, 1]), g = k.g, views = ['rear', 'side'] as ('rear' | 'side')[]; g.globalCompositeOperation = 'destination-out'; k.wrap(g, line, '#000', views); g.globalCompositeOperation = 'source-over'; k.wrap(g, line, '', views, ['#070203', 5]); }
+const SPAN = [15.3, 18.9, 0.45, 2.7], CORE: P3 = [-1.3, 0.7, 0];
+/**
+ * The sedan's lamp as Mazda's rear and side views show it, in metres: [z, y] seen from behind, or [x, y, sharp, 1] where it runs round onto the flank.
+ * From the inner tip along the top to the point on the flank, then back along the bottom. Rings: [z, y, radius of the bezel].
+ */
+const TAIL_SEEN = [[0.335, 0.945, 1], [0.5, 0.965], [0.68, 0.97], [-2.05, 0.972, 0, 1], [-1.79, 0.94, 1, 1], [-1.91, 0.9, 0, 1], [-2.08, 0.857, 0, 1], [0.7, 0.856], [0.5, 0.862], [0.35, 0.908, 1]], RINGS_SEEN = [[0.522, 0.916, 0.047], [0.678, 0.922, 0.053]];
+const backs = new WeakMap<Row[], number[][]>();
+/** Where on the back of the body such points lie, as [u, v, sharp]. */
+function back(rows: Row[], pts: number[][]) {
+  let g = backs.get(rows); if (!g) { g = []; for (let u = 14; u <= rows.length - 1; u += 0.03) for (let v = 0; v <= 3.2; v += 0.03) g.push([u, v, ...surface(rows, u, v)]); backs.set(rows, g); }
+  return pts.map(([a, y, c, flank]) => { let best = g![0], d = 9; for (const q of g!) { if (flank ? q[1] < 2 : q[0] < 16.5 || q[1] > 2.7) continue; const e = (q[flank ? 2 : 4] - a) ** 2 + (q[3] - y) ** 2; if (e < d) { d = e; best = q; } } return [best[0], best[1], c ?? 0]; });
+}
+const tails = new WeakMap<Row[], number[][]>(), tailOf = (rows: Row[]) => { let t = tails.get(rows); if (!t) tails.set(rows, (t = back(rows, TAIL_SEEN))); return t; };
+const tailLine = (rows: Row[]) => sample(tailOf(rows), true, 8);
+export function tailOpenings(k: Sheet) { const line = tailLine(k.rows).map(([u, v]) => [u, v, 1]), g = k.g, views = ['rear', 'side'] as ('rear' | 'side')[]; g.globalCompositeOperation = 'destination-out'; k.wrap(g, line, '#000', views); g.globalCompositeOperation = 'source-over'; k.wrap(g, line, '', views, ['#070203', 5]); }
 const TW = 1024, TH = 512, onArt = (u: number, v: number): [number, number] => [((v - SPAN[2]) / (SPAN[3] - SPAN[2])) * TW, ((u - SPAN[0]) / (SPAN[1] - SPAN[0])) * TH];
-const tailArt = (kind: 'bowl' | 'glow' | 'mask') => once('tail-' + kind, () => { const t = canvas(TW, TH, (g) => {
+const tailArt = (rows: Row[], kind: 'bowl' | 'glow' | 'mask') => once('tail-' + kind, () => { const TAIL = tailOf(rows), t = canvas(TW, TH, (g) => {
   const trace = (pts: number[][]) => { g.beginPath(); pts.forEach(([u, v], i) => { const [x, y] = onArt(u, v); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); }, edge = sample(TAIL.slice(0, 5).map(([u, v]) => [u + 0.11, v + 0.03]), false, 10);
-  g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH); if (kind === 'mask') { trace(tailLine()); g.fillStyle = '#fff'; g.fill(); return; }
+  g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH); if (kind === 'mask') { trace(tailLine(rows)); g.fillStyle = '#fff'; g.fill(); return; }
   if (kind === 'bowl') { g.fillStyle = '#35060a'; g.fillRect(0, 0, TW, TH); for (let y = 0; y < TH; y += 7) { g.fillStyle = y % 14 ? '#a3141d' : '#2a0508'; g.fillRect(0, y, TW, 3); } }
   trace(edge); g.lineCap = 'round'; g.lineWidth = 11; g.strokeStyle = kind === 'bowl' ? '#ff4038' : '#fff'; g.stroke();
 }); if (kind !== 'bowl') t.colorSpace = THREE.NoColorSpace; return t; });
 
 export function mazdaTail(rows: Row[]) {
   const out: THREE.Object3D[] = [], uv = (_: THREE.Vector3, u: number, v: number): [number, number] => { const [x, y] = onArt(u, v); return [x / TW, 1 - y / TH]; };
-  const red = { emissive: '#ff1a12', emissiveIntensity: 0.4 }, bowl = std('#ffffff', 0.3, 0.3, { map: tailArt('bowl'), emissiveMap: tailArt('glow'), ...red }), ring = std('#8f0c10', 0.4, 0, red), gloss = new THREE.MeshPhysicalMaterial({ color: '#0a0405', roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide });
-  const cover = new THREE.MeshPhysicalMaterial({ color: '#3d0509', transparent: true, opacity: 0.3, alphaMap: tailArt('mask'), alphaTest: 0.15, roughness: 0.08, specularIntensity: 0.6, envMapIntensity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+  const red = { emissive: '#ff1a12', emissiveIntensity: 0.4 }, bowl = std('#ffffff', 0.3, 0.3, { map: tailArt(rows, 'bowl'), emissiveMap: tailArt(rows, 'glow'), ...red }), ring = std('#8f0c10', 0.4, 0, red), gloss = new THREE.MeshPhysicalMaterial({ color: '#0a0405', roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide });
+  const cover = new THREE.MeshPhysicalMaterial({ color: '#3d0509', transparent: true, opacity: 0.3, alphaMap: tailArt(rows, 'mask'), alphaTest: 0.15, roughness: 0.08, specularIntensity: 0.6, envMapIntensity: 0.5, depthWrite: false, side: THREE.DoubleSide });
   for (const s of [1, -1]) {
     out.push(patch(rows, SPAN, s, -0.026, bowl, uv, 30, 30, CORE)); const lens = patch(rows, SPAN, s, 0.0006, cover, uv, 30, 30, CORE); lens.renderOrder = 2; out.push(lens);
-    const rim = tailLine().map(([u, v]) => frame(rows, u, v, s, CORE)); rim.push(rim[0]); out.push(strip(rim, [[0, 0.001], [0, -0.028]], () => 1, gloss));
-    for (const [u, v] of RINGS) { const f = frame(rows, u, v, s, CORE), unit = new THREE.Group(); unit.position.copy(f.p).addScaledVector(f.n, -0.016); unit.lookAt(unit.position.clone().add(f.n));
+    const rim = tailLine(rows).map(([u, v]) => frame(rows, u, v, s, CORE)); rim.push(rim[0]); out.push(strip(rim, [[0, 0.001], [0, -0.028]], () => 1, gloss));
+    for (const [z, y, r] of RINGS_SEEN) { const [[u, v]] = back(rows, [[z, y]]), f = frame(rows, u, v, s, CORE), unit = new THREE.Group(); unit.scale.setScalar(r / 0.0475); unit.position.copy(f.p).addScaledVector(f.n, -0.016); unit.lookAt(unit.position.clone().add(f.n));
       const add = (g: THREE.BufferGeometry, m: THREE.Material, z = 0) => { const q = new THREE.Mesh(g, m); q.position.z = z; unit.add(q); };
       add(new THREE.TorusGeometry(0.041, 0.0065, 10, 40), gloss, 0.004); add(new THREE.TorusGeometry(0.031, 0.006, 10, 40), ring, 0.003); add(new THREE.CircleGeometry(0.027, 32), gloss, -0.004); add(new THREE.SphereGeometry(0.013, 16, 10).scale(1, 1, 0.5), std('#5a0c12', 0.1, 0.4), -0.002); out.push(unit); }
   }

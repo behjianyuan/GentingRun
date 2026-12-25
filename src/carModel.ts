@@ -21,7 +21,7 @@ import * as f1 from './looks/f1-w17';
 export interface Custom { build(s: CarSpec): Built; eye: [number, number, number] }
 export const CUSTOM: Record<string, Custom> = { 'f1-w17': f1 };
 const LOOKED = Object.fromEntries(Object.entries(DRAWN).map(([id, d]) => [id, derive(d.look)]));
-const design = (s: CarSpec): Design | null => MORE[s.id] ?? LOOKED[s.id] ?? (s.id === 'mazda3-15-sedan' ? MAZDA3.sedan15 : s.id.startsWith('mazda3') ? MAZDA3[s.body === 'hatch' ? 'hatch' : 'sedan'] : s.id === 'city' ? CITY : s.id.startsWith('civic') ? CIVIC : s.id === 's70' ? S70 : s.id === 'vios' ? VIOS : s.id === 'almera' ? ALMERA : s.id === 'hrv' ? HRV : s.id === 'x70' ? X70 : s.id === 'bmw330i' ? BMW330 : null);
+const design = (s: CarSpec): Design | null => MORE[s.id] ?? LOOKED[s.id] ?? (s.id.startsWith('mazda3') ? MAZDA3[`${s.body === 'hatch' ? 'hatch' : 'sedan'}${s.id.includes('-15-') ? '15' : ''}`] : s.id === 'city' ? CITY : s.id.startsWith('civic') ? CIVIC : s.id === 's70' ? S70 : s.id === 'vios' ? VIOS : s.id === 'almera' ? ALMERA : s.id === 'hrv' ? HRV : s.id === 'x70' ? X70 : s.id === 'bmw330i' ? BMW330 : null);
 
 /** Simplified shape built from each car's real length, width, height and wheelbase. Faces +x. No maker badges. */
 export class CarModel {

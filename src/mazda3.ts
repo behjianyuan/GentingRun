@@ -1,16 +1,30 @@
+import * as THREE from 'three';
 import { Design, flanks, P3, ridges, Row, Sheet } from './body';
 import { mazdaFront, mazdaTail, openings, tailOpenings } from './mazdaFront';
 
-/** Mazda 3 sedan and hatchback, shaped by eye from photographs. No maker badges. */
+/**
+ * Mazda 3 (BP) sedan and hatchback as sold in Malaysia from November 2025 (1.5L High Plus, 2.0L High Plus). No maker badges.
+ * Measured against Mazda's own four-view drawing (MAZDA3 product catalogue, technical information, October 2025, page 21 "Dimensions (四面図)",
+ * drawn at 3.59 mm to the pixel when rendered at 5x), with the body set 23 mm lower than drawn so that the roof stands at the published height:
+ *   length 4,660 sedan / 4,460 hatchback, width 1,795, height 1,440 / 1,435 (Bermaz; Japan 1,445 / 1,440), wheelbase 2,725, track 1,570 / 1,580,
+ *   front overhang 915, rear overhang 1,020 sedan / 820 hatchback, clearance 135 (Bermaz) / 140 (Japan), 215/45 R18 on 18x7J (651 mm across; the
+ *   earlier Malaysian 1.5L ran 205/60 R16), bonnet 0.71 m high at its leading edge, 0.96 over the front axle and 1.01 at the foot of the screen;
+ *   windscreen top 0.22 m ahead of the middle of the wheelbase; mirrors 2.06 m tip to tip; exhaust tips 1.155 m apart, 0.29 m up, 80 mm across;
+ *   tail lamp rings 0.93 m up, at 0.51 and 0.65 m (hatchback) or 0.52 and 0.67 m (sedan) either side of the middle; hatchback spoiler tip
+ *   1.62 m behind the middle of the wheelbase at 1.34 m, its glass running from there down to 1.03 m just above the lamps.
+ * Trim from paultan.org's launch report and galleries (5 November 2025): both bodies on the same ten-spoke 18-inch wheel, grey on the sedan and
+ * black on the hatchback; bright wing under the sedan's studded grille, dark wing under the hatchback's black mesh; one round exhaust tip each
+ * side on every engine; no sunroof on the 1.5L. The catalogue's equipment tables give the same split of wing and wheel finishes.
+ */
 const FRONT: Row[] = [
-  [[2.19, 0.19, 0], [2.16, 0.19, 0.36], [2.07, 0.19, 0.62], [1.96, 0.19, 0.76], [1.88, 0.19, 0.82], [1.8, 0.19, 0.85]],
+  [[2.19, 0.21, 0], [2.16, 0.21, 0.36], [2.07, 0.21, 0.62], [1.96, 0.21, 0.76], [1.88, 0.21, 0.82], [1.8, 0.21, 0.85]],
   [[2.25, 0.36, 0], [2.22, 0.36, 0.36], [2.12, 0.37, 0.63], [1.98, 0.37, 0.79], [1.86, 0.33, 0.855], [1.76, 0.2, 0.86]],
   [[2.28, 0.55, 0], [2.245, 0.56, 0.36], [2.12, 0.57, 0.64], [1.94, 0.56, 0.805], [1.78, 0.4, 0.872], [1.68, 0.2, 0.865]],
-  [[2.268, 0.694, 0], [2.2, 0.704, 0.38], [2.03, 0.722, 0.655], [1.83, 0.66, 0.83], [1.66, 0.42, 0.885], [1.58, 0.2, 0.87]],
-  [[2.08, 0.775, 0], [2.0, 0.782, 0.42], [1.83, 0.795, 0.7], [1.68, 0.67, 0.853], [1.56, 0.43, 0.89], [1.5, 0.2, 0.87]],
-  [[1.74, 0.872, 0], [1.68, 0.876, 0.46], [1.57, 0.87, 0.74], [1.5, 0.69, 0.873], [1.42, 0.44, 0.893], [1.4, 0.2, 0.87]],
-  [[1.38, 0.948, 0], [1.34, 0.948, 0.52], [1.26, 0.925, 0.762], [1.22, 0.7, 0.882], [1.2, 0.44, 0.89], [1.2, 0.2, 0.868]],
-  [[1.02, 1.002, 0], [0.93, 0.995, 0.63], [0.9, 0.95, 0.785], [0.9, 0.71, 0.882], [0.9, 0.44, 0.88], [0.9, 0.2, 0.862]],
+  [[2.268, 0.706, 0], [2.2, 0.714, 0.38], [2.03, 0.722, 0.655], [1.83, 0.66, 0.83], [1.66, 0.42, 0.885], [1.58, 0.2, 0.87]],
+  [[2.08, 0.803, 0], [2.0, 0.803, 0.42], [1.83, 0.795, 0.7], [1.68, 0.67, 0.853], [1.56, 0.43, 0.89], [1.5, 0.2, 0.87]],
+  [[1.74, 0.897, 0], [1.68, 0.894, 0.46], [1.57, 0.87, 0.74], [1.5, 0.69, 0.873], [1.42, 0.44, 0.893], [1.4, 0.2, 0.87]],
+  [[1.38, 0.962, 0], [1.34, 0.958, 0.52], [1.26, 0.925, 0.762], [1.22, 0.7, 0.882], [1.2, 0.44, 0.89], [1.2, 0.2, 0.868]],
+  [[1.02, 1.008, 0], [0.93, 0.998, 0.63], [0.9, 0.95, 0.785], [0.9, 0.71, 0.882], [0.9, 0.44, 0.88], [0.9, 0.2, 0.862]],
   [[0.56, 1.215, 0], [0.5, 1.175, 0.605], [0.5, 0.975, 0.8], [0.5, 0.715, 0.88], [0.5, 0.44, 0.872], [0.5, 0.2, 0.858]],
   [[0.2, 1.355, 0], [0.13, 1.31, 0.565], [0.1, 0.993, 0.806], [0.1, 0.72, 0.879], [0.1, 0.44, 0.87], [0.1, 0.2, 0.856]],
   [[-0.15, 1.422, 0], [-0.18, 1.38, 0.548], [-0.2, 1.01, 0.809], [-0.2, 0.725, 0.879], [-0.2, 0.44, 0.87], [-0.2, 0.2, 0.856]],
@@ -19,26 +33,26 @@ const FRONT: Row[] = [
 const SEDAN: Row[] = [
   [[-0.95, 1.405, 0], [-0.94, 1.363, 0.533], [-0.92, 1.05, 0.805], [-0.9, 0.74, 0.887], [-0.88, 0.44, 0.884], [-0.88, 0.2, 0.862]],
   [[-1.26, 1.343, 0], [-1.23, 1.3, 0.526], [-1.2, 1.068, 0.793], [-1.16, 0.75, 0.892], [-1.14, 0.44, 0.892], [-1.14, 0.2, 0.866]],
-  [[-1.6, 1.226, 0], [-1.55, 1.195, 0.53], [-1.49, 1.068, 0.773], [-1.43, 0.757, 0.89], [-1.38, 0.44, 0.892], [-1.38, 0.2, 0.866]],
+  [[-1.6, 1.238, 0], [-1.55, 1.205, 0.53], [-1.49, 1.068, 0.773], [-1.43, 0.757, 0.89], [-1.38, 0.44, 0.892], [-1.38, 0.2, 0.866]],
   [[-1.9, 1.115, 0], [-1.86, 1.095, 0.54], [-1.76, 1.03, 0.752], [-1.66, 0.76, 0.875], [-1.56, 0.44, 0.882], [-1.54, 0.2, 0.86]],
-  [[-2.13, 1.072, 0], [-2.09, 1.06, 0.535], [-1.96, 0.99, 0.732], [-1.84, 0.757, 0.852], [-1.72, 0.44, 0.868], [-1.68, 0.2, 0.85]],
-  [[-2.295, 1.062, 0], [-2.25, 1.048, 0.52], [-2.1, 0.955, 0.712], [-1.96, 0.745, 0.832], [-1.82, 0.44, 0.855], [-1.77, 0.21, 0.84]],
+  [[-2.13, 1.062, 0], [-2.09, 1.05, 0.535], [-1.96, 0.99, 0.732], [-1.84, 0.757, 0.852], [-1.72, 0.44, 0.868], [-1.68, 0.2, 0.85]],
+  [[-2.295, 1.042, 0], [-2.25, 1.03, 0.52], [-2.1, 0.955, 0.712], [-1.96, 0.745, 0.832], [-1.82, 0.44, 0.855], [-1.77, 0.21, 0.84]],
   [[-2.29, 0.93, 0], [-2.25, 0.915, 0.51], [-2.145, 0.875, 0.697], [-2.015, 0.715, 0.822], [-1.89, 0.44, 0.842], [-1.83, 0.22, 0.83]],
   [[-2.362, 0.755, 0], [-2.33, 0.75, 0.495], [-2.222, 0.735, 0.702], [-2.075, 0.64, 0.82], [-1.94, 0.43, 0.836], [-1.875, 0.23, 0.82]],
   [[-2.375, 0.46, 0], [-2.342, 0.456, 0.48], [-2.232, 0.45, 0.69], [-2.085, 0.43, 0.81], [-1.965, 0.36, 0.825], [-1.9, 0.24, 0.812]],
-  [[-2.31, 0.25, 0], [-2.28, 0.25, 0.46], [-2.18, 0.25, 0.665], [-2.06, 0.25, 0.775], [-1.98, 0.25, 0.8], [-1.915, 0.25, 0.8]],
+  [[-2.325, 0.335, 0], [-2.295, 0.335, 0.46], [-2.195, 0.33, 0.665], [-2.07, 0.315, 0.775], [-1.985, 0.29, 0.8], [-1.915, 0.26, 0.8]],
 ];
 const HATCH: Row[] = [
-  [[-0.95, 1.422, 0], [-0.94, 1.378, 0.533], [-0.92, 1.052, 0.805], [-0.9, 0.74, 0.887], [-0.88, 0.44, 0.884], [-0.88, 0.2, 0.862]],
-  [[-1.32, 1.378, 0], [-1.29, 1.33, 0.522], [-1.22, 1.075, 0.79], [-1.16, 0.75, 0.892], [-1.14, 0.44, 0.892], [-1.14, 0.2, 0.866]],
-  [[-1.62, 1.322, 0], [-1.58, 1.27, 0.51], [-1.48, 1.07, 0.768], [-1.42, 0.757, 0.89], [-1.38, 0.44, 0.892], [-1.38, 0.2, 0.866]],
-  [[-1.86, 1.262, 0], [-1.8, 1.205, 0.5], [-1.68, 1.035, 0.745], [-1.6, 0.757, 0.877], [-1.52, 0.44, 0.884], [-1.5, 0.2, 0.861]],
-  [[-1.89, 1.215, 0], [-1.83, 1.165, 0.51], [-1.76, 0.995, 0.73], [-1.7, 0.75, 0.86], [-1.62, 0.44, 0.873], [-1.58, 0.2, 0.853]],
-  [[-2.03, 1.035, 0], [-1.98, 1.02, 0.52], [-1.88, 0.93, 0.715], [-1.78, 0.73, 0.842], [-1.69, 0.44, 0.858], [-1.64, 0.21, 0.842]],
-  [[-2.11, 0.86, 0], [-2.07, 0.85, 0.51], [-1.97, 0.82, 0.7], [-1.85, 0.68, 0.826], [-1.74, 0.43, 0.844], [-1.685, 0.22, 0.832]],
-  [[-2.15, 0.66, 0], [-2.115, 0.655, 0.49], [-2.02, 0.645, 0.69], [-1.89, 0.585, 0.815], [-1.775, 0.42, 0.832], [-1.71, 0.23, 0.82]],
-  [[-2.18, 0.46, 0], [-2.147, 0.456, 0.48], [-2.045, 0.45, 0.69], [-1.91, 0.43, 0.81], [-1.8, 0.36, 0.825], [-1.735, 0.24, 0.812]],
-  [[-2.11, 0.25, 0], [-2.08, 0.25, 0.46], [-1.99, 0.25, 0.665], [-1.88, 0.25, 0.775], [-1.81, 0.25, 0.8], [-1.75, 0.25, 0.8]],
+  [[-0.95, 1.412, 0], [-0.94, 1.37, 0.533], [-0.92, 1.052, 0.805], [-0.9, 0.74, 0.887], [-0.88, 0.44, 0.884], [-0.88, 0.2, 0.862]],
+  [[-1.3, 1.374, 0], [-1.28, 1.33, 0.535], [-1.22, 1.075, 0.79], [-1.16, 0.75, 0.892], [-1.14, 0.44, 0.892], [-1.14, 0.2, 0.866]],
+  [[-1.52, 1.348, 0], [-1.5, 1.305, 0.545], [-1.44, 1.075, 0.772], [-1.4, 0.757, 0.89], [-1.36, 0.44, 0.892], [-1.36, 0.2, 0.866]],
+  [[-1.615, 1.336, 0], [-1.6, 1.3, 0.56], [-1.56, 1.06, 0.76], [-1.52, 0.757, 0.884], [-1.46, 0.44, 0.888], [-1.45, 0.2, 0.864]], // the spoiler's trailing edge
+  [[-1.645, 1.3, 0], [-1.64, 1.265, 0.555], [-1.66, 1.04, 0.75], [-1.62, 0.757, 0.875], [-1.55, 0.44, 0.882], [-1.53, 0.2, 0.859]], // the top of the glass under it
+  [[-1.995, 1.105, 0], [-1.97, 1.085, 0.53], [-1.86, 0.97, 0.725], [-1.76, 0.74, 0.85], [-1.67, 0.44, 0.862], [-1.62, 0.21, 0.845]],
+  [[-2.1, 0.96, 0], [-2.07, 0.95, 0.52], [-1.96, 0.87, 0.705], [-1.85, 0.69, 0.83], [-1.74, 0.43, 0.846], [-1.685, 0.22, 0.833]],
+  [[-2.165, 0.72, 0], [-2.13, 0.715, 0.5], [-2.03, 0.69, 0.695], [-1.895, 0.6, 0.817], [-1.775, 0.42, 0.833], [-1.71, 0.23, 0.82]],
+  [[-2.18, 0.47, 0], [-2.147, 0.466, 0.48], [-2.045, 0.46, 0.69], [-1.91, 0.43, 0.81], [-1.8, 0.36, 0.825], [-1.735, 0.24, 0.812]],
+  [[-2.125, 0.335, 0], [-2.095, 0.335, 0.46], [-2.0, 0.33, 0.665], [-1.885, 0.315, 0.775], [-1.81, 0.29, 0.8], [-1.75, 0.26, 0.8]],
 ];
 
 type Body = 'sedan' | 'hatch';
@@ -62,7 +76,8 @@ const livery = (body: Body, fine = false, sunroof = true) => (k: Sheet) => {
   fill(g, 'side', [[1.05, 0.232, 1], [-1.05, 0.232, 1], [-1.05, 0, 1], [1.05, 0, 1]], black);
 
   // Bonnet, windscreen, roof and (sedan) rear screen from above.
-  glass('top', [[1.01, 0, 1], [1.0, 0.3], [0.915, 0.592, 1], [0.5, 0.56], [0.17, 0.515, 1], [0.215, 0.25], [0.23, 0, 1]]); fill(g, 'top', [[1.05, 0, 1], [1.035, 0.3], [0.94, 0.62, 1], [0.905, 0.6, 1], [0.985, 0.3], [1.0, 0, 1]], '#0a0b0c');
+  glass('top', [[1.01, 0, 1], [1.0, 0.3], [0.915, 0.612, 1], [0.5, 0.58], [0.15, 0.535, 1], [0.185, 0.25], [0.195, 0, 1]]); // widened 2 cm a side and carried 3 cm further back than drawn, where the real glass is blacked out, to keep the pillar and header slim from the driver's seat
+  fill(g, 'top', [[1.05, 0, 1], [1.035, 0.3], [0.94, 0.64, 1], [0.905, 0.62, 1], [0.985, 0.3], [1.0, 0, 1]], '#0a0b0c');
   stroke('top', [[0.16, 0.53], [-0.6, 0.505], [-1.2, 0.49]], 'rgba(0,0,0,.45)', 3); { const roof = [[0.1, 0, 1], [0.09, 0.4], [0.05, 0.43, 1], [-0.42, 0.42, 1], [-0.44, 0, 1]]; if (sunroof && fine) glass('top', roof, ['#0a0b0c', 5]); else if (sunroof) fill(g, 'top', roof, '#0d1013'); }
   if (body === 'sedan') { glass('top', [[-1.2, 0, 1], [-1.185, 0.3], [-1.15, 0.475, 1], [-1.5, 0.49], [-1.8, 0.5, 1], [-1.86, 0.25], [-1.875, 0, 1]]); stroke('top', [[-1.9, 0], [-1.88, 0.3], [-1.83, 0.515], [-2.25, 0.5]], seam, 3); }
   // Bonnet edge: across the nose, over the lamps and back along the wings.
@@ -73,30 +88,44 @@ const livery = (body: Body, fine = false, sunroof = true) => (k: Sheet) => {
   stroke('nose', [[-0.8, 0.193], [0, 0.186], [0.8, 0.193]], black, 5);
   openings(k, body);
 
-  // Tail: slim lamps with twin rings, plate recess, reflectors and a dark lower edge.
-  const dy = body === 'sedan' ? 0 : -0.02;
-  if (body === 'hatch') { glass('rear', [[-0.44, 1.185, 1], [0, 1.2], [0.44, 1.185, 1], [0.475, 1.05], [0.46, 0.985, 1], [0, 0.965], [-0.46, 0.985, 1], [-0.475, 1.05]]); stroke('rear', [[-0.56, 1.13], [-0.6, 0.95], [-0.56, 0.72], [-0.44, 0.655], [0, 0.645], [0.44, 0.655], [0.56, 0.72], [0.6, 0.95], [0.56, 1.13]], seam, 3); }
-  else stroke('rear', [[-0.545, 1.03], [-0.572, 0.86], [-0.555, 0.69], [-0.5, 0.66], [0, 0.65], [0.5, 0.66], [0.555, 0.69], [0.572, 0.86], [0.545, 1.03]], seam, 3);
-  const tail = body === 'sedan' ? [[18.12, 0.62, 1], [17.95, 1.2], [17.5, 1.88], [16.6, 2.24], [15.5, 2.34, 1], [16.7, 2.5], [17.8, 2.34], [18.42, 1.9], [18.66, 1.25], [18.52, 0.7, 1]] : [[17.42, 0.8, 1], [17.3, 1.4], [16.85, 2.0], [16.0, 2.42, 1], [17.0, 2.4], [17.7, 2.05], [18.02, 1.4], [18.06, 0.86, 1]];
-  if (body === 'hatch') { k.lamp(tail); k.ring(17.72, 1.0, 0.033); k.ring(17.45, 1.6, 0.033); } if (fine) tailOpenings(k); else {
-  wrap(g, tail, '#2e0508', ['rear', 'side'], ['#080304', 4]); const top = tail.length / 2, inner = tail.map(([u, v, c], i) => [u + (i < top ? 0.1 : -0.12), v + (i === 0 || i === tail.length - 1 ? 0.09 : i === top - 1 ? -0.05 : 0), c ?? 0]); wrap(e, inner, '#3c3c3c', ['rear', 'side']); wrap(g, inner, '#7c0d15', ['rear', 'side']);
-  wrap(g, inner.slice(0, top).map(([u, v]) => [u + 0.05, v]), '', ['rear', 'side'], ['#c4242c', 5], true);
-  for (const [v, u] of body === 'sedan' ? [[1.0, 18.4], [1.55, 18.16]] : [[1.0, 17.72], [1.6, 17.45]]) for (const [x, y] of k.dots('rear', u, v)) { for (const [r, c] of [[18, '#140304'], [15, '#e2353a'], [11, '#1b1012'], [6, '#5d4a4c']] as const) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } e.lineWidth = 5; e.strokeStyle = '#fff'; e.beginPath(); e.arc(x, y, 13, 0, 7); e.stroke(); }
+  // Tail, with heights and widths read off Mazda's rear view. The hatchback's glass runs from under the spoiler to just above the lamps.
+  const hatch = body === 'hatch', RS: ('rear' | 'side')[] = ['rear', 'side'];
+  if (hatch) {
+    glass('rear', [[-0.5, 1.283, 1], [0, 1.295], [0.5, 1.283, 1], [0.59, 1.14], [0.605, 1.055, 1], [0.3, 1.032], [0, 1.027], [-0.3, 1.032], [-0.605, 1.055, 1], [-0.59, 1.14]]);
+    for (const c of [g, e]) stroke('rear', [[-0.2, 1.289], [0.2, 1.289]], c === g ? '#a80f16' : '#fff', 5, c); // stop lamp under the spoiler
+    stroke('rear', [[0.03, 1.046], [-0.3, 1.078]], '#0a0b0c', 7); stroke('rear', [[0.03, 1.046], [0.06, 1.05]], '#0a0b0c', 13); // wiper parked along the foot of the glass
+    stroke('rear', [[-0.62, 1.04], [-0.6, 0.86], [-0.55, 0.73], [-0.44, 0.69], [0, 0.682], [0.44, 0.69], [0.55, 0.73], [0.6, 0.86], [0.62, 1.04]], seam, 3);
+  } else { stroke('rear', [[-0.545, 1.03], [-0.572, 0.86], [-0.555, 0.69], [-0.5, 0.66], [0, 0.65], [0.5, 0.66], [0.555, 0.69], [0.572, 0.86], [0.545, 1.03]], seam, 3); for (const z of [0.572, -0.572]) stroke('rear', [[z, 0.93], [z, 0.78]], '#120304', 4); }
+  if (fine) tailOpenings(k); else {
+    // Slim dark housings that deepen round two rings and run to a point on the flank. Outline: inner tip, along the top to the point, back along the bottom.
+    const tail = k.seen([[0.33, 0.93, 1], [0.5, 0.975], [0.67, 0.985], [-1.87, 0.98, 0, 1], [-1.71, 0.962, 1, 1], [-1.8, 0.938, 0, 1], [-1.92, 0.9, 0, 1], [0.67, 0.87], [0.5, 0.874], [0.345, 0.908, 1]], 16), n = tail.length, mid = tail.slice(0, n / 2).map(([u, v], i) => [(u + tail[n - 1 - i][0]) / 2, (v + tail[n - 1 - i][1]) / 2]);
+    k.lamp(tail); wrap(g, tail, '#2a0609', RS, ['#080304', 4]); for (const c of [g, e]) wrap(c, mid, '', RS, [c === g ? '#c4242c' : '#fff', c === g ? 7 : 5], true);
+    for (const [z, r] of [[0.51, 0.03], [0.652, 0.034]]) { const [[u, v]] = k.seen([[z, 0.928]], 16); k.ring(u, v, r); for (const [x, y] of k.dots('rear', u, v)) { for (const [q, c] of [[r * 520, '#140304'], [r * 440, '#e2353a'], [r * 330, '#1b1012'], [r * 180, '#5d4a4c']] as const) { g.fillStyle = c; g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); } e.lineWidth = 5; e.strokeStyle = '#fff'; e.beginPath(); e.arc(x, y, r * 390, 0, 7); e.stroke(); } }
   }
-  for (const z of [0.572, -0.572]) stroke('rear', [[z, 0.93], [z, 0.78]], '#120304', 4);
-  fill(g, 'rear', [[-0.33, 0.572 + dy, 1], [0.33, 0.572 + dy, 1], [0.39, 0.43 + dy], [0.36, 0.408 + dy], [-0.36, 0.408 + dy], [-0.39, 0.43 + dy]], 'rgba(255,255,255,.10)', [soft, 3]); fill(g, 'rear', [[-0.26, 0.545 + dy, 1], [0.26, 0.545 + dy, 1], [0.26, 0.435 + dy, 1], [-0.26, 0.435 + dy, 1]], '#15171a', ['#3a3f43', 2]);
-  fill(g, 'rear', [[-0.95, 0.31, 1], [-0.45, 0.325], [0.45, 0.325], [0.95, 0.31, 1], [0.95, 0.1, 1], [-0.95, 0.1, 1]], black); both((s) => fill(g, 'rear', [[0.555 * s, 0.4, 1], [0.765 * s, 0.408, 1], [0.765 * s, 0.375, 1], [0.575 * s, 0.366, 1]], '#c2161c', ['#3a0507', 2])); stroke('rear', [[-0.8, 0.6], [-0.6, 0.62]], soft, 2); stroke('rear', [[0.8, 0.6], [0.6, 0.62]], soft, 2);
+  // A plain ring where the badge sits, the plate in its recess, reflectors low at the corners, and the dark valance between the exhaust tips.
+  { const [x, y] = k.at('rear', 0, hatch ? 0.928 : 0.915); for (const [r, c] of [[19, '#a3a9ad'], [15, k.hex]] as const) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }
+  fill(g, 'rear', [[-0.33, 0.572, 1], [0.33, 0.572, 1], [0.39, 0.43], [0.36, 0.408], [-0.36, 0.408], [-0.39, 0.43]], 'rgba(255,255,255,.10)', [soft, 3]); fill(g, 'rear', [[-0.26, 0.545, 1], [0.26, 0.545, 1], [0.26, 0.435, 1], [-0.26, 0.435, 1]], '#15171a', ['#3a3f43', 2]);
+  fill(g, 'rear', hatch ? [[-0.9, 0.36, 1], [-0.52, 0.4], [0.52, 0.4], [0.9, 0.36, 1], [0.9, 0.1, 1], [-0.9, 0.1, 1]] : [[-0.74, 0.35, 1], [-0.5, 0.385], [0.5, 0.385], [0.74, 0.35, 1], [0.74, 0.1, 1], [-0.74, 0.1, 1]], black);
+  both((s) => fill(g, 'rear', [[0.555 * s, 0.44, 1], [0.765 * s, 0.446, 1], [0.765 * s, 0.412, 1], [0.575 * s, 0.405, 1]], '#c2161c', ['#3a0507', 2])); stroke('rear', [[-0.8, 0.6], [-0.6, 0.62]], soft, 2); stroke('rear', [[0.8, 0.6], [0.6, 0.62]], soft, 2);
 };
+/** One round exhaust tip each side on every engine, 1.155 m apart and tucked up under the bumper. */
+const tips = (tailX: number) => { const chrome = new THREE.MeshStandardMaterial({ color: '#c9cdd0', roughness: 0.18, metalness: 0.9, side: THREE.DoubleSide }), soot = new THREE.MeshStandardMaterial({ color: '#0b0b0c', roughness: 0.9 }), out: THREE.Object3D[] = [];
+  for (const z of [-0.5775, 0.5775]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.039, 0.14, 28, 1, true).rotateZ(Math.PI / 2), chrome), c = new THREE.Mesh(new THREE.CircleGeometry(0.038, 24).rotateY(-Math.PI / 2), soot); t.position.set(tailX + 0.2, 0.29, z); c.position.set(tailX + 0.18, 0.29, z); t.castShadow = true; out.push(t, c); } return out; };
 const rows: Record<Body, Row[]> = { sedan: [...FRONT, ...SEDAN], hatch: [...FRONT, ...HATCH] };
 /** Two raised lines run down the bonnet from the windscreen corners towards the grille. */
 const step = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const bonnet = (p: P3, u: number) => { if (u < 3.05 || u > 7) return; const t = Math.abs(p[2]) - (0.4 + (2.15 - p[0]) * 0.165), w = t < 0 ? 0.05 : 0.13; p[1] += 0.015 * Math.exp(-((t / w) ** 2)) * step(3.05, 3.7, u) * (1 - step(6, 7, u)); };
 // Flanks are shaped on top of the bonnet lines, for every body.
 const shaped = rows.sedan; for (const r of Object.values(rows)) ridges.set(r, (p, u) => { bonnet(p, u); flanks(p, 1.3625, 0.335, 0.354, 2.28, r === rows.sedan ? -2.38 : -2.18); });
-const common = { wings: true, noseX: 2.28, arch: 0.354, rim: 'ten', mirror: [0.56, 1.03, 0.965], trim: 'paint', pipes: 0.56, handles: [{ x: -0.084, y: 0.862, z: 0.853 }, { x: -1.02, y: 0.878, z: 0.862 }] } satisfies Partial<Design>;
-const deep = { ...common, rows: shaped, parts: () => { const f = mazdaFront(shaped, 'sedan'), t = mazdaTail(shaped); return { parts: [...f.parts, ...t.parts], glow: f.glow, stop: t.stop }; }, tail: 17, tailX: -2.38, fin: [-1.05, 1.42, 0] as P3 };
-export const MAZDA3: Record<Body | 'sedan15', Design> = {
+// The aerial is printed in the glass: there is no fin on the roof, so the one every body carries is put away inside the floor.
+const NOFIN: P3 = [0, 0.456, 0];
+const common = { wings: true, noseX: 2.28, arch: 0.354, rim: 'ten', mirror: [0.56, 1.04, 0.925], trim: 'paint', pipes: 0, fin: NOFIN, handles: [{ x: -0.084, y: 0.862, z: 0.853 }, { x: -1.02, y: 0.878, z: 0.862 }] } satisfies Partial<Design>;
+const deep = { ...common, rows: shaped, parts: () => { const f = mazdaFront(shaped, 'sedan'), t = mazdaTail(shaped); return { parts: [...f.parts, ...t.parts, ...tips(-2.38)], glow: f.glow, stop: t.stop }; }, tail: 17, tailX: -2.38 };
+const five = { ...common, rows: rows.hatch, parts: () => { const f = mazdaFront(rows.hatch, 'hatch'); return { parts: [...f.parts, ...tips(-2.18)], glow: f.glow }; }, tail: 16, tailX: -2.18 };
+/** The 1.5L and the 2.0L share every panel; in Malaysia only the 2.0L has the glass sunroof. The sedan's wheels are grey, the hatchback's black. */
+export const MAZDA3: Record<Body | 'sedan15' | 'hatch15', Design> = {
   sedan15: { ...deep, key: 'mazda3-sedan-15', paint: livery('sedan', true, false) },
   sedan: { ...deep, key: 'mazda3-sedan-20', paint: livery('sedan', true) },
-  hatch: { ...common, key: 'mazda3-hatch', rim: 'tenDark', rows: rows.hatch, parts: () => mazdaFront(rows.hatch, 'hatch'), tail: 15, tailX: -2.18, fin: [-1.25, 1.42, 0], paint: livery('hatch') },
+  hatch15: { ...five, key: 'mazda3-hatch-15', rim: 'tenDark', paint: livery('hatch', false, false) },
+  hatch: { ...five, key: 'mazda3-hatch-20', rim: 'tenDark', paint: livery('hatch') },
 };
