@@ -15,3 +15,15 @@ test('braking hard in the middle of a bend slows the car without spinning it', (
     expect(worst, id).toBeLessThan(12); expect(c.vx, id).toBeLessThan(1);
   }
 });
+
+test('lifting off and swerving at motorway speed does not throw the car sideways', () => {
+  const flat = new Path(Array.from({ length: 900 }, (_, i) => [i * 4, 0, 0]).flat(), 4);
+  for (const id of ['mazda3-20-sedan', 'mazda3-15-hatch', 'bmw330i', 'supra', 'tesla-3', 'city', 'jetour-t2']) for (const gas of [0, 0.5]) {
+    const c = new Car(flat, CARS.find((q) => q.id === id)!); c.place(40, 0); c.vx = 130 / 3.6; let key = 0, worst = 0;
+    for (let t = 0; t < 4 && c.impact < 0.3; t += 1 / 60) { // a steering key right for 0.3 s, then left for 0.5 s, ramped as the keyboard ramps it
+      const want = t >= 0.5 && t < 0.8 ? 1 : t >= 0.8 && t < 1.3 ? -1 : 0, rate = want === 0 || Math.sign(want) !== Math.sign(key) ? 11 : 6.5; key += clamp(want - key, -rate / 60, rate / 60);
+      c.update(1 / 60, { throttle: gas, brake: 0, steer: key }); worst = Math.max(worst, Math.abs(Math.atan2(c.vy, c.vx)) * 57.3);
+    }
+    expect(worst, `${id} gas ${gas}`).toBeLessThan(6);
+  }
+});

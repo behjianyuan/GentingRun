@@ -16,7 +16,8 @@ const PEDAL = 0.55;
 
 /** Full lock follows from the published turning radius, measured at the outer front wheel. */
 const fullLock = (c: CarSpec) => Math.atan(c.wb / (Math.sqrt(c.turn ** 2 - c.wb ** 2) - c.track[0] / 2));
-const maxLock = (c: CarSpec, v: number) => Math.min(fullLock(c), Math.atan((c.wb * chassisOf(c).mu * G * 1.05) / Math.max(1, v * v)) + 0.05);
+/** The most the keys can steer: all of it when slow, at speed only what the tyres can use, so a held key corners at the grip limit instead of far past it. */
+const maxLock = (c: CarSpec, v: number) => Math.min(fullLock(c), Math.atan((c.wb * chassisOf(c).mu * G * 1.05) / Math.max(1, v * v)) + 0.05 * clamp((30 - v) / 12, 0, 1));
 
 /** Dynamic bicycle model: tyre slip, weight transfer, hill gravity and an automatic gearbox. */
 export class Car {
@@ -113,7 +114,8 @@ export class Car {
 
     // Steering: road wheels move at a finite rate and full lock is only available slowly.
     const v = Math.abs(this.vx), lock = maxLock(this.spec, v);
-    this.steer += clamp(c.steer * lock - this.steer, -rack * dt, rack * dt);
+    const swing = Math.min(rack, lock / 0.3); // at speed the wheel takes a third of a second to wind on, as a driver's hands do, not an instant
+    this.steer += clamp(c.steer * lock - this.steer, -swing * dt, swing * dt);
 
     const ratio = this.gearbox(dt, th, br), cosG = 1 / Math.hypot(1, this.grade), sinG = this.grade * cosG;
     const along = Math.cos(angDiff(this.psi, this.path.at(this.s).psi));
@@ -153,15 +155,20 @@ export class Car {
     }
     this.slip = v > 3 ? clamp((Math.max(Math.abs(af), Math.abs(ar)) - 0.075) * 7, 0, 1) : 0;
 
+    // Stability control, which every one of these cars has: when the tail slides, or the car turns faster than the steering asks,
+    // it brakes one wheel to pull the car straight. That costs a little speed.
+    const yawMax = (MU * G) / Math.max(v, 5), asked = clamp((this.vx * Math.tan(this.steer)) / (L * (1 + 0.0025 * v * v)), -yawMax, yawMax), over = this.r - asked;
+    const sliding = v > 8 && (Math.abs(ar) > 2.5 / stiff || (Math.abs(over) > 0.1 && over * this.r > 0 && Math.abs(ar) > Math.abs(af))), // the rear tyres past their peak, or slipping more than the fronts while the car over-rotates
+      arm = this.spec.track[0] / 2, esc = sliding ? clamp(-over * 10 * IZ, -0.3 * W * MU * arm, 0.3 * W * MU * arm) : 0;
     const cs = Math.cos(this.steer), sn = Math.sin(this.steer);
-    const resist = 0.6 * this.cda * this.vx * v + dir * 0.013 * W;
+    const resist = 0.6 * this.cda * this.vx * v + dir * (0.013 * W + Math.abs(esc) / arm);
     const ax = (Fxf * cs - Fyf * sn + Fxr - resist) / M - G * sinG * along;
     const ay = (Fyf * cs + Fxf * sn + Fyr) / M;
     let nvx = this.vx + (ax + this.vy * this.r) * dt;
     // Brakes and auto-hold bring the car to rest instead of oscillating around zero.
     if ((br > 0.05 || th < 0.05) && v < 0.6 && !(this.reverse && th > 0)) nvx = 0;
     this.vy += (ay - this.vx * this.r) * dt;
-    this.r += ((A * (Fyf * cs + Fxf * sn) - B * Fyr) / IZ) * dt;
+    this.r += ((A * (Fyf * cs + Fxf * sn) - B * Fyr + esc) / IZ) * dt;
     // Below walking pace tyre slip is ill-defined, so blend to pure rolling geometry.
     const k = clamp((6 - v) / 4, 0, 1);
     if (k > 0) { const kr = (this.vx * Math.tan(this.steer)) / L; this.r += (kr - this.r) * k; this.vy += (kr * B - this.vy) * k; }
