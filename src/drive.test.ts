@@ -59,7 +59,7 @@ describe('handling', () => {
   it('turns right for positive steering', () => { const c = new Car(line(0, 500)); c.place(4, 0); c.vx = 8; run(c, 0.7, () => ({ throttle: 0, brake: 0, steer: 1 })); expect(c.lat).toBeGreaterThan(0.3); });
   it('runs wide when a hairpin is taken too fast, but stays inside the barriers', () => {
     let i = 20; while (Math.abs(up.curv[i]) < 1 / 18) i++;
-    const c = new Car(up); c.place(i * 4 - 30); c.vx = 22; let hit = 0; for (let t = 0; t < 4; t += 1 / 60) { c.update(1 / 60, { throttle: 1, brake: 0, steer: Math.sign(up.curv[i]) }); hit = Math.max(hit, c.impact); expect(Math.abs(c.lat)).toBeLessThan(BARRIER); }
+    const c = new Car(up); c.place(i * 4 - 30); c.vx = 29; let hit = 0; for (let t = 0; t < 4; t += 1 / 60) { c.update(1 / 60, { throttle: 1, brake: 0, steer: Math.sign(up.curv[i]) }); hit = Math.max(hit, c.impact); expect(Math.abs(c.lat)).toBeLessThan(BARRIER); }
     expect(hit).toBeGreaterThan(0.5);
   });
 });

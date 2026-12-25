@@ -7,9 +7,9 @@ const hill = new Path(Array.from({ length: 4000 }, (_, i) => [i * 4, i * 4 * 0.0
 /** 0-100 km/h time, grip on a steady bend at 60 km/h, and how long the car takes to answer a sudden turn of the wheel. */
 function measure(id: string) {
   const a = new Car(flat, spec(id)); a.place(4, 0); let sprint = 0; while (a.kmh < 100 && sprint < 60) { a.update(1 / 60, { throttle: 1, brake: 0, steer: 0 }); sprint += 1 / 60; }
-  // Round a 40 m bend, gaining speed until the car can no longer hold its line.
+  // Round a 40 m bend, gaining speed until the car can no longer hold its line. The key stops short of pinned, which would call in understeer control: this measures the tyres, not the aid.
   const b = new Car(ring, spec(id)); b.place(8, 0); b.vx = 10; let grip = 0;
-  for (let t = 0; t < 40 && Math.abs(b.lat) < 2.5; t += 1 / 60) { const steer = Math.max(-1, Math.min(1, -b.lat * 0.5 - Math.sin(b.psi - ring.at(b.s).psi) * 4)); b.update(1 / 60, { throttle: b.vx < 10 + t * 0.4 ? 0.7 : 0, brake: 0, steer }); grip = Math.max(grip, Math.abs(b.ay) / 9.81); }
+  for (let t = 0; t < 40 && Math.abs(b.lat) < 2.5; t += 1 / 60) { const steer = Math.max(-0.8, Math.min(0.8, -b.lat * 0.5 - Math.sin(b.psi - ring.at(b.s).psi) * 4)); b.update(1 / 60, { throttle: b.vx < 10 + t * 0.4 ? 0.7 : 0, brake: 0, steer }); grip = Math.max(grip, Math.abs(b.ay) / 9.81); }
   const c = new Car(flat, spec(id)); c.place(4000, 0); c.vx = 50 / 3.6; let answer = 0; while (Math.abs(c.ay) < 4 && answer < 2) { c.update(1 / 240, { throttle: 0.3, brake: 0, steer: 1 }); answer += 1 / 240; }
   return { sprint, grip, answer };
 }
@@ -17,7 +17,7 @@ describe('Mazda 3 1.5L sedan', () => {
   it('handling follows the specs: sporty tyres grip and answer best, tall and narrow-tyred cars least', () => {
     const m = Object.fromEntries(['civic-rs', 'civic-ehev', 'mazda3-15-sedan', 'mazda3-20-sedan', 'city', 'x70', 'bmw330i'].map((id) => [id, measure(id)])); console.log(m);
     const civic = m['civic-rs'], mazda = m['mazda3-15-sedan'], city = m.city, x70 = m.x70;
-    expect(civic.grip).toBeGreaterThan(mazda.grip + 0.03); expect(mazda.grip).toBeGreaterThan(city.grip + 0.03); expect(x70.grip).toBeLessThan(mazda.grip); expect(city.grip).toBeGreaterThan(0.72);
+    expect(civic.grip).toBeGreaterThan(mazda.grip + 0.03); expect(mazda.grip).toBeGreaterThan(city.grip + 0.03); expect(x70.grip).toBeLessThan(mazda.grip); expect(city.grip).toBeGreaterThan(0.67); // at four fifths of the key
     expect(mazda.answer).toBeGreaterThan(civic.answer * 1.05); expect(city.answer).toBeGreaterThan(mazda.answer * 1.05); expect(x70.answer).toBeGreaterThan(mazda.answer);
     expect(m['mazda3-20-sedan'].grip).toBeLessThan(mazda.grip + 0.01); // more torque through the same front tyres
   });

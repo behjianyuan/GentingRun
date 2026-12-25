@@ -36,3 +36,14 @@ test('a held steering key still turns the car quickly at speed', () => {
     expect(Math.abs(c.psi - p0) * 57.3, `${kmh} km/h`).toBeGreaterThan(least);
   }
 });
+
+test('holding a steering key turns the car through a right angle tightly, without spinning, gas on or off', () => {
+  const pad = new Path(Array.from({ length: 900 }, (_, i) => [i * 4, 0, 0]).flat(), 4); pad.halfAt = () => 500; // open ground, no barriers
+  for (const id of ['mazda3-20-sedan', 's70', 'supra', 'mx5', 'tesla-3', 'ativa', 'jetour-t2']) for (const [kmh, wide] of [[50, 30], [80, 36], [110, 60]]) for (const gas of [1, 0]) {
+    const c = new Car(pad, CARS.find((q) => q.id === id)!); c.place(1800, 0); c.vx = kmh / 3.6; for (let k = 0; k < 240; k++) c.update(1 / 60, { throttle: c.kmh < kmh ? 0.7 : 0.1, brake: 0, steer: 0 }); // settle into the right gear
+    const p0 = c.psi, z0 = c.z; let key = 0, t = 0, slide = 0;
+    for (; t < 9 && Math.abs(c.psi - p0) < Math.PI / 2; t += 1 / 60) { key += clamp(1 - key, -6.5 / 60, 6.5 / 60); c.update(1 / 60, { throttle: gas, brake: 0, steer: key }); slide = Math.max(slide, Math.abs(Math.atan2(c.vy, c.vx)) * 57.3); }
+    // Before understeer control a Mazda 3 with the gas held took 37 m of road to turn at 50 km/h and 84 m at 80; with the gas off at 110 a Supra spun.
+    expect(Math.abs(c.z - z0), `${id} ${kmh} gas ${gas} width`).toBeLessThan(wide); expect(slide, `${id} ${kmh} gas ${gas} slide`).toBeLessThan(15);
+  }
+});

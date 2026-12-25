@@ -33,7 +33,7 @@ export class Car {
     if (!this.manual || !this.geared || this.reverse || this.shift > 0 || to < 1 || to > c.gears.length || revs > c.redline + 300) return false;
     this.gear = to; this.sinceShift = 0; this.shift = c.box === 'dct' ? 0.08 : 0.22; return true;
   }
-  gear = 1; rpm = IDLE; reverse = false; slip = 0; throttle = 0; braking = false; impact = 0;
+  gear = 1; rpm = IDLE; reverse = false; slip = 0; throttle = 0; braking = false; impact = 0; private tail = 0;
   /** Distance of a closed toll barrier, if there is one ahead. */
   gate: number | null = null;
   private shift = 0; private sinceShift = 9;
@@ -115,7 +115,10 @@ export class Car {
     // Steering: road wheels move at a finite rate and full lock is only available slowly.
     const v = Math.abs(this.vx), lock = maxLock(this.spec, v);
     const swing = Math.min(rack, lock / 0.2); // at speed the wheel takes a fifth of a second to wind on, as quick hands do, not an instant
-    this.steer += clamp(c.steer * lock - this.steer, -swing * dt, swing * dt);
+    this.steer += clamp(c.steer * lock * (1 - this.tail) - this.steer, -swing * dt, swing * dt); // the keys lose their steering while the tail is sliding, as if the driver were catching it
+    // Understeer control, the other half of stability control: with the wheel held hard over and the tyres already at their limit,
+    // the car is being asked to turn tighter than it can at this speed. It eases the power off and brakes, so the bend tightens.
+    const scrub = v > 6 ? clamp((Math.abs(c.steer) - 0.8) / 0.2, 0, 1) * clamp(((v * Math.abs(this.r)) / (MU * G) - 0.55) / 0.15, 0, 1) * clamp((0.45 * fullLock(this.spec)) / lock - 1, 0, 1) : 0; th *= 1 - scrub; this.throttle = th;
 
     const ratio = this.gearbox(dt, th, br), cosG = 1 / Math.hypot(1, this.grade), sinG = this.grade * cosG;
     const along = Math.cos(angDiff(this.psi, this.path.at(this.s).psi));
@@ -130,7 +133,7 @@ export class Car {
     if (hybrid) hp = hybrid.engine + (hp - hybrid.engine) * Math.min(1, this.soc / 0.12);
     let drive = this.shift > 0 || (this.manual && this.geared && !this.reverse && this.rpm >= this.spec.redline) ? 0 : (th * puff * torque(this.spec, engine, hp) * ratio * eff) / this.rw;
     drive *= clamp((this.vmax - this.vx) * 1.2, 0, 1);
-    if (th < 0.05 && v > 2) drive -= (0.006 * this.rpm * Math.min(ratio, 14)) / this.rw; // engine braking
+    if (th < 0.05 && v > 2) drive -= Math.min((0.006 * this.rpm * Math.min(ratio, 14)) / this.rw, 0.22 * W); // engine braking, never more than the fifth of a g a real engine manages: unbounded, a low gear at speed threw the car sideways
     if (this.reverse) drive = -drive;
     // Anti-lock brakes in a bend: they take no more grip than the bend leaves spare, so braking mid-corner slows the car instead of sliding it.
     const spare = Math.sqrt(Math.max(0.1, 1 - (this.ay / (MU * G)) ** 2));
@@ -157,11 +160,13 @@ export class Car {
 
     // Stability control, which every one of these cars has: when the tail slides, or the car turns faster than the steering asks,
     // it brakes one wheel to pull the car straight. That costs a little speed.
-    const yawMax = (MU * G) / Math.max(v, 5), asked = clamp((this.vx * Math.tan(this.steer)) / (L * (1 + 0.0025 * v * v)), -yawMax, yawMax), over = this.r - asked;
-    const sliding = v > 8 && (Math.abs(ar) > 2.5 / stiff || (Math.abs(over) > 0.1 && over * this.r > 0 && Math.abs(ar) > Math.abs(af))), // the rear tyres past their peak, or slipping more than the fronts while the car over-rotates
-      arm = this.spec.track[0] / 2, esc = sliding ? clamp(-over * 10 * IZ, -0.3 * W * MU * arm, 0.3 * W * MU * arm) : 0;
+    const yawMax = (MU * G) / Math.max(v, 5), asked = clamp((this.vx * Math.tan(this.steer)) / (L * (1 + 0.0025 * v * v)), -yawMax, yawMax);
+    // tail: how far the rear tyres are past their peak, 0 to 1. The further they are, the less turning the car is allowed, down to none.
+    const tail = (this.tail = clamp((Math.abs(ar) * stiff) / 1.8 - 1, 0, 1)), over = this.r - asked * (1 - tail), arm = this.spec.track[0] / 2;
+    const sliding = v > 8 && over * this.r > 0 && (tail > 0 || (Math.abs(over) > 0.1 && Math.abs(ar) > Math.abs(af))); // only ever against the spin, never with it
+    const esc = sliding ? clamp(-over * 14 * IZ, -0.7 * W * MU * arm, 0.7 * W * MU * arm) : 0;
     const cs = Math.cos(this.steer), sn = Math.sin(this.steer);
-    const resist = 0.6 * this.cda * this.vx * v + dir * (0.013 * W + Math.abs(esc) / arm);
+    const resist = 0.6 * this.cda * this.vx * v + dir * (0.013 * W + Math.min(Math.abs(esc) / arm + scrub * 0.3 * W * MU, 0.35 * W)); // the two controls together never brake harder than a third of a g: more would unload the rear tyres and feed the slide
     const ax = (Fxf * cs - Fyf * sn + Fxr - resist) / M - G * sinG * along;
     const ay = (Fyf * cs + Fxf * sn + Fyr) / M;
     let nvx = this.vx + (ax + this.vy * this.r) * dt;
