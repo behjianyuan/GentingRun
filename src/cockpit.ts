@@ -47,7 +47,8 @@ export const COCKPITS: Record<string, Partial<Cockpit>> = {
   // 7-inch TFT between two dials, head-up display thrown onto the windscreen (no pop-up panel), eight speakers. Bose, the 360-degree camera and black mirrors are the 2.0 High Plus SV's alone.
   'mazda3-sedan': mazda3,
   'mazda3-hatch': { ...mazda3, dash: { ...mazda3.dash!, pad: '#6b1a22' }, seats: '#701c25', door: '#6b1a22' },
-  'civic-rs': { ...civic, cluster: 'dials', glow: '#f2f2f2' },
+  // Honda Malaysia's specification sheet (January 2025): the 1.5 RS has a 7-inch display beside a speedometer dial and no red outline round the vent strip; the e:HEV RS a 10.2-inch display and the red outline. Both: 9-inch screen, lever, half-leather seats.
+  'civic-rs': { ...civic, cluster: 'dials', glow: '#f2f2f2', dash: { colour: K, mesh: true, line: CIVIC } },
   'civic-ehev': civic,
   'civic-type-r': { ...civic, plate: true, wheel: { spokes: 3, hub: 'trap', rim: '#1b1b1d', badge: '#d2232a' }, glow: '#ff4a3d', dash: { colour: K, mesh: true, line: CIVIC }, shift: 'stick', tunnel: '#8f9499', seats: '#c2151c', floor: '#a3161c' },
   city: { brake: true, climate: 'knobs', wheel: { spokes: 3, trim: SILVER }, cluster: 'dials', glow: '#ff5a4a', screen: { kind: 'tablet', inch: 10 }, dash: { colour: K, band: '#7d8287', light: '#d2232a', line: [[-0.3, 0.04], [-0.12, 0], [0, 0.03], [0.01, 0.08], [0.01, 0.13], [0.03, 0.15], [0.02, 0.25], [-0.06, 0.3]] }, vents: 'tall', shift: 'lever', console: 'low', seats: RED, inserts: '#1c1d20', hood: { w: 0.4, h: 0.1, l: 0.22, n: 3 }, stack: { w: 0.22, line: [[-0.3, 0.15], [0.03, 0.16], [0.05, 0.3], [0.1, 0.56]] } },
