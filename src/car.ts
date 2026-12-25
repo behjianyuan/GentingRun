@@ -101,7 +101,9 @@ export class Car {
       this.rpm += (Math.min(target, c.redline) - this.rpm) * Math.min(1, dt * 5); return ratio * c.final;
     }
     const g = c.gears, n = this.gear, now = wheel * g[n - 1] * c.final;
-    this.rpm += (clamp(now, IDLE + pedal * 1500 * clamp(1 - now / 3200, 0, 1), c.redline + 50) - this.rpm) * Math.min(1, dt * 14);
+    // Pulling away, the engine revs up against a slipping clutch or converter no faster than its torque can turn its own inertia, dω/dt = T/I. A turbo off boost has less to do it with.
+    const floor = IDLE + pedal * 1500 * clamp(1 - now / 3200, 0, 1), cc = parseFloat(c.engine) || 0, flare = now < floor ? ((pedal * torque(c, Math.max(this.rpm, 1500)) * (c.turbo ? Math.min(0.7, (55 * cc) / c.nm) : 1)) / (0.1 + 0.05 * cc)) * 9.549 * dt : Infinity;
+    this.rpm += Math.min((clamp(now, floor, c.redline + 50) - this.rpm) * Math.min(1, dt * 14), flare);
     if (this.manual) { if (Math.abs(this.vx) < 0.5) this.gear = 1; } else if (this.sinceShift > 0.6) {
       const up = Math.min(c.redline - 250, 1900 + th * (c.redline - 2150) + Math.max(0, this.grade * this.dir) * 9000); // holds low gears on the climb
       const t = c.box === 'dct' ? 0.08 : 0.2, down = Math.min(up, 1900 + pedal * (c.redline - 2150)) * 0.86; // going down a gear answers the pedal itself
@@ -150,8 +152,10 @@ export class Car {
         const spool = dt / (turbo * (this.rpm < this.spec.nmFrom + 800 ? 1.7 : 1)); if (this.shift <= 0) this.boost += clamp(th - this.boost, -spool, spool); // no exhaust to spin it while the gearbox is between gears
         const off = Math.min(0.7, (55 * litres) / this.spec.nm); puff *= off + (1 - off) * Math.min(1, this.boost / Math.max(th, 0.05)) ** 3;
       }
-      // A torque converter multiplies torque while it slips: about 1.9 times at stall, falling to 1 as the turbine reaches 85% of the engine's speed. A clutch only passes on what the engine makes.
-      if (/auto/.test(this.spec.boxName) && this.geared && !this.reverse) puff *= 1 + 0.9 * clamp(1 - ((v / this.rw) * 9.549 * ratio) / (0.85 * engine), 0, 1); // ponytail: 1.9 is typical of car converters, not each gearbox's own figure
+      // Pulling away. What a slipping converter takes from the engine grows with the square of engine speed (its K-factor), and a launch clutch is closed by the same law, so little reaches the wheels until the revs are up.
+      // A converter also multiplies torque while it slips: about 1.9 times at stall, falling to 1 as the turbine reaches 85% of the engine's speed. A clutch only passes on what the engine makes.
+      const slipping = clamp(1 - ((v / this.rw) * 9.549 * ratio) / (0.85 * engine), 0, 1); // ponytail: 1.9 and the 1,500 rpm rise to stall are typical of car converters, not each gearbox's own figures
+      if (this.geared && !this.reverse && slipping > 0) puff *= Math.min(1, (this.rpm / (IDLE + 1500 * th)) ** 2) * (/auto/.test(this.spec.boxName) ? 1 + 0.9 * slipping : 1);
     }
     // A hybrid pulls away on its motor, full torque from rest, until the motor meets its power limit. From half the join speed the battery's help fades and the engine carries the car. A flat battery leaves the engine alone.
     if (hybrid) { puff = 1; gain = eff; hp = Math.min(hybrid.motor, (hybrid.engine * breath * 0.87 + hybrid.battery * Math.min(1, this.soc / 0.12) * (1 - 0.5 * clamp((v * 3.6) / hybrid.join * 2 - 1, 0, 1))) / gain); }

@@ -38,17 +38,19 @@ describe.each(CARS)('$name $variant', (spec) => {
 it('each kind of engine pulls away in its own way', () => {
   /** Seconds to 30, 60 and 100 km/h from rest, and the pull in g around 0.3, 1.0 and 1.3 s, with the pedal pressed as the game presses it. */
   const go = (id: string) => { const c = new Car(line(0), CARS.find((q) => q.id === id)!), v: number[] = [0]; c.place(4, 0); while (c.kmh < 100) { c.update(1 / 60, { ...flatOut, throttle: Math.min(1, (v.length / 60) * GAS) }); v.push(c.vx); } const to = (k: number) => v.findIndex((q) => q * 3.6 >= k) / 60, g = (t: number) => (v[Math.round(t * 60) + 6] - v[Math.round(t * 60) - 6]) / 0.2 / 9.81; return { t30: to(30), late: 1 - to(60) / to(100), soft: g(0.3), mid: g(1), hard: g(1.3) }; };
-  // A hybrid's motor beats a petrol car of much the same 0-100 to 30 km/h, at full pull from the first moment.
-  for (const [h, p] of [['civic-ehev', 'civic-rs'], ['hrv', 'mazda3-20-sedan'], ['jetour-t2-phev', 'jetour-t2']]) { const a = go(h), b = go(p); expect(a.t30, h).toBeLessThan(b.t30 * 0.88); expect(a.soft, h).toBeGreaterThan(b.soft * 1.5); expect(a.soft, h).toBeGreaterThan(a.hard * 0.95); }
+  // A hybrid's motor is at full pull from the first moment. It no longer beats the petrol car to 30 km/h by an eighth: a torque converter nearly doubles the engine's torque at stall, so a petrol automatic
+  // leaves the line about as hard as the motor does (Auto Motor und Sport timed the Civic e:HEV at 3.0 s to 50 km/h, half a g). The motor's edge is the first instant, which is what `soft` measures.
+  for (const [h, p] of [['civic-ehev', 'civic-rs'], ['hrv', 'mazda3-20-sedan'], ['jetour-t2-phev', 'jetour-t2']]) { const a = go(h), b = go(p); expect(a.t30, h).toBeLessThan(b.t30 * 1.05); if (CARS.find((q) => q.id === p)!.turbo) expect(a.soft, h).toBeGreaterThan(b.soft * 1.5); /* only against a turbo, which is still waiting for boost: an unblown engine on a converter is already at its tyres' limit */ expect(a.soft, h).toBeGreaterThan(a.hard * 0.95); }
   for (const [h, p] of [['civic-ehev', 'civic-rs'], ['hrv', 'mazda3-20-sedan']]) expect(go(h).late, h).toBeGreaterThan(go(p).late); // and then tapers, so more of the run is spent above 60
-  // From rest an unblown engine is there almost at once, while a turbo makes the driver wait for it.
-  const petrol = CARS.filter((q) => q.box !== 'ev'); for (const c of petrol) { const a = go(c.id); if (c.turbo) expect(a.soft / a.mid, c.id).toBeLessThan(0.4); else expect(a.soft / a.mid, c.id).toBeGreaterThan(0.6); }
+  // From rest an unblown engine is there almost at once, while a turbo makes the driver wait for it. Less so through a torque converter, which nearly doubles what little the engine makes off boost:
+  // that is why big turbo engines are paired with one, and why the limits are looser for those cars than the 0.4 and 0.72 every turbo met while the launch was a made-up factor.
+  const conv = (c: (typeof CARS)[number]) => c.box === 'auto' && /auto/.test(c.boxName), petrol = CARS.filter((q) => q.box !== 'ev'); for (const c of petrol) { const a = go(c.id); if (c.turbo) expect(a.soft / a.mid, c.id).toBeLessThan(conv(c) ? 0.78 : 0.45); else expect(a.soft / a.mid, c.id).toBeGreaterThan(0.6); }
   /** Seconds from flooring the pedal at a steady 50 km/h to 80% of the best pull of the next 2.5 s. Second gear is held by hand, so a kickdown pause cannot pass for turbo lag. */
   const stab = (spec: (typeof CARS)[number]) => { const c = new Car(line(0), spec), a: number[] = []; c.place(4, 0); c.vx = 50 / 3.6; c.manual = true; c.gear = c.geared ? 2 : 1; const hold = () => Math.max(0.06, Math.min(1, 0.1 + (50 / 3.6 - c.vx) * 2)); run(c, 8, () => ({ ...flatOut, throttle: hold() })); const p = hold(); for (let i = 1; i <= 150; i++) { const v = c.vx; c.update(1 / 60, { ...flatOut, throttle: Math.min(1, p + (i / 60) * GAS) }); a.push(c.vx - v); } return (a.findIndex((q) => q >= Math.max(...a) * 0.8) + 1) / 60; };
   for (const c of petrol) if (c.turbo) expect(stab(c), c.id).toBeGreaterThan(0.33); else expect(stab(c), c.id).toBeLessThan(0.15);
   // A turbo is soft, then surges, the big ones hardest; an unblown engine builds gently; a battery car is all there at once.
-  for (const c of CARS.filter((q) => q.turbo)) { const a = go(c.id); expect(a.soft, c.id).toBeLessThan(a.hard * 0.72); }
-  const surge = (id: string) => { const a = go(id); return a.hard - a.soft; }; for (const big of ['civic-type-r', 'gr-yaris', 'supra', 'bmw330i', 'arteon']) for (const small of ['almera', 'ativa', 'city', 'vios']) expect(surge(big), `${big} ${small}`).toBeGreaterThan(surge(small) * 1.5);
+  for (const c of CARS.filter((q) => q.turbo)) { const a = go(c.id); expect(a.soft, c.id).toBeLessThan(a.hard * (conv(c) ? 0.78 : 0.72)); }
+  const surge = (id: string) => { const a = go(id); return a.hard - a.soft; }; for (const big of ['civic-type-r', 'gr-yaris', 'arteon']) /* not the Supra or the 330i: their converters fill the hole, and the rear tyres cap what is left */ for (const small of ['almera', 'ativa', 'city', 'vios']) expect(surge(big), `${big} ${small}`).toBeGreaterThan(surge(small) * 1.5);
   /** Settled at 50 km/h in automatic, then the pedal pressed as the game presses it, as far as `to`: the gear changes of the first 1.5 s, and the seconds to 80% of the best pull of the next 2.5 s. */
   const kick = (id: string, to = 1) => { const c = new Car(line(0), CARS.find((q) => q.id === id)!), a: number[] = [], jumps: number[] = []; c.place(4, 0); c.vx = 50 / 3.6; const hold = () => Math.max(0.06, Math.min(1, 0.1 + (50 / 3.6 - c.vx) * 2)); run(c, 20, () => ({ ...flatOut, throttle: hold() })); const p = hold(); for (let i = 1; i <= 150; i++) { const v = c.vx, g = c.gear; c.update(1 / 60, { ...flatOut, throttle: Math.min(to, p + (i / 60) * GAS) }); a.push(c.vx - v); if (c.gear !== g && i <= 90) jumps.push(c.gear - g); } return { jumps, t80: (a.findIndex((q) => q >= Math.max(...a) * 0.8) + 1) / 60 }; };
   for (const id of ['mazda3-20-sedan', 's70', 'bmw330i']) expect(kick(id).jumps, id).toEqual([-2]);
@@ -75,9 +77,9 @@ describe('toll', () => {
   it('is skipped when starting beyond it', () => { const g = new TollGate(3000); g.reset(9000); expect(g.paid).toBe(true); });
 });
 describe('handling', () => {
-  it('brakes firmly but short of an emergency stop, and holds on a hill', () => {
+  it('stops as hard as its tyres allow with the pedal floored, and holds on a hill', () => { // 60-0 km/h took 26 m while full pedal meant half a g; a real car's brakes outdo its tyres, so anti-lock braking stops it at about 1 g, in 14 m
     const c = new Car(line(0, 500)); c.place(4, 0); c.vx = 60 / 3.6; const s = c.s; while (c.vx > 0.3) c.update(1 / 60, { throttle: 0, brake: 1, steer: 0 });
-    console.log('60-0 km/h in', (c.s - s).toFixed(0), 'm'); expect(c.s - s).toBeGreaterThan(20); expect(c.s - s).toBeLessThan(32);
+    console.log('60-0 km/h in', (c.s - s).toFixed(0), 'm'); expect(c.s - s).toBeGreaterThan(12); expect(c.s - s).toBeLessThan(17);
     const h = new Car(up); h.place(7000); const h0 = h.s; run(h, 5, () => ({ throttle: 0, brake: 0, steer: 0 })); expect(Math.abs(h.s - h0)).toBeLessThan(0.5);
   });
   it('turns right for positive steering', () => { const c = new Car(line(0, 500)); c.place(4, 0); c.vx = 8; run(c, 0.7, () => ({ throttle: 0, brake: 0, steer: 1 })); expect(c.lat).toBeGreaterThan(0.3); });
