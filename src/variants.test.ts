@@ -22,7 +22,7 @@ describe('Mazda 3 1.5L sedan', () => {
     expect(m['mazda3-20-sedan'].grip).toBeLessThan(mazda.grip + 0.01); // more torque through the same front tyres
   });
   it('kicks down in one step: a pause with no pull, then straight to the gear that takes the revs', () => {
-    const c = new Car(flat, spec('mazda3-15-sedan')); c.place(4, 0); for (let t = 0; t < 40; t += 1 / 60) c.update(1 / 60, { throttle: c.kmh < 70 ? 0.35 : 0.12, brake: 0, steer: 0 });
+    const c = new Car(flat, spec('mazda3-15-sedan')); c.place(4, 0); for (let t = 0; t < 90; t += 1 / 60) c.update(1 / 60, { throttle: Math.max(0.05, Math.min(0.35, 0.15 + (70 / 3.6 - c.vx) * 0.5)), brake: 0, steer: 0 }); // 90 s on a steady foot, not 40 s on a pedal flicked between two settings: with the engine's own inertia and real losses a third of a pedal takes 38 s to reach 70 km/h, and the box must settle into its cruising gear first
     const from = c.gear, v0 = c.vx; let pause = 0, t = 0; c.update(1 / 60, { throttle: 1, brake: 0, steer: 0 }); while (c.gear === from && t < 1) { c.update(1 / 60, { throttle: 1, brake: 0, steer: 0 }); t += 1 / 60; }
     const to = c.gear; while (c.shifting) { c.update(1 / 60, { throttle: 1, brake: 0, steer: 0 }); pause += 1 / 60; } const v1 = c.vx; for (let k = 0; k < 60; k++) c.update(1 / 60, { throttle: 1, brake: 0, steer: 0 });
     console.log('kickdown', { from, to, pause, kmh: c.kmh, rpm: c.rpm });

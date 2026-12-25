@@ -1,0 +1,23 @@
+import { test } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { Car } from './car';
+import { CARS } from './cars';
+import { clamp, Path } from './path';
+const flat = new Path(Array.from({ length: 6000 }, (_, i) => [i * 4, 0, 0]).flat(), 4), R = 45, ring = new Path(Array.from({ length: 600 }, (_, i) => [R * Math.cos((i * 4) / R), 0, R * Math.sin((i * 4) / R)]).flat(), 4);
+const pad = new Path(Array.from({ length: 900 }, (_, i) => [i * 4, 0, 0]).flat(), 4); pad.halfAt = () => 500;
+const go = { throttle: 1, brake: 0, steer: 0 };
+test('measure', () => {
+  const rows: string[] = ['id,sprint,pub,top,pubTop,qm,trap,brake100,coast100,skid,w80gas,w80off'];
+  for (const s of CARS) {
+    const c = new Car(flat, s); c.place(4, 0); for (let i = 0; i < 60; i++) c.update(1 / 60, { throttle: 1, brake: 1, steer: 0 }); const sl = c.s; let t = 0, sprint = 0, qm = 0, trap = 0; while (t < 110) { c.update(1 / 60, go); t += 1 / 60; if (!sprint && c.kmh >= 100) sprint = t; if (!qm && c.s - sl >= 402.3) { qm = t; trap = c.kmh; } }
+    const top = c.kmh;
+    const b = new Car(flat, s); b.place(4, 0); b.vx = 100 / 3.6; const s0 = b.s; while (b.vx > 0.3) b.update(1 / 60, { throttle: 0, brake: 1, steer: 0 });
+    const k = new Car(flat, s); k.place(4, 0); k.vx = 102 / 3.6; (k as any).manual = false; let v1 = 0, tc = 0; for (let i = 0; i < 600 && k.kmh > 95; i++) { if (!v1 && k.kmh <= 100) { v1 = k.vx; tc = 0; } k.update(1 / 60, { throttle: 0, brake: 0, steer: 0 }); tc += 1 / 60; }
+    const coast = (v1 - k.vx) / tc / 9.81;
+    const r = new Car(ring, s); r.place(8, 0); r.vx = 10; let grip = 0;
+    for (let tt = 0; tt < 60 && Math.abs(r.lat) < 1.5; tt += 1 / 60) { const steer = clamp(-r.lat * 0.5 - Math.sin(r.psi - ring.at(r.s).psi) * 4, -1, 1); r.update(1 / 60, { throttle: r.vx < 10 + tt * 0.3 ? 0.6 : 0, brake: 0, steer }); grip = Math.max(grip, (r.vx * r.vx + r.vy * r.vy) / (R + r.lat) / 9.81); }
+    const w = [1, 0].map((gas) => { const q = new Car(pad, s); q.place(1800, 0); q.vx = 80 / 3.6; for (let i = 0; i < 240; i++) q.update(1 / 60, { throttle: q.kmh < 80 ? 0.7 : 0.1, brake: 0, steer: 0 }); const p0 = q.psi, z0 = q.z; let key = 0; for (let tt = 0; tt < 9 && Math.abs(q.psi - p0) < Math.PI / 2; tt += 1 / 60) { key += clamp(1 - key, -6.5 / 60, 6.5 / 60); q.update(1 / 60, { throttle: gas, brake: 0, steer: key }); } return Math.abs(q.z - z0); });
+    rows.push([s.id, sprint.toFixed(2), s.sprint ?? `~${s.sprintEst ?? ''}`, top.toFixed(0), s.top ?? '', qm.toFixed(2), trap.toFixed(0), (b.s - s0).toFixed(1), coast.toFixed(3), grip.toFixed(2), w[0].toFixed(1), w[1].toFixed(1)].join(','));
+  }
+  writeFileSync(process.env.OUT ?? 'measure.csv', rows.join('\n')); console.log(rows.join('\n'));
+});
