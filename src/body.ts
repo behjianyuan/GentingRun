@@ -134,7 +134,7 @@ export function wheel(t: CarSpec['tyre'], rim: Design['rim'], side: number) {
   lathe([[0, h * 0.94], [0.026, h * 0.93], [0.034, h * 0.85], [0.048, h * 0.78], [0.052, h * 0.56]], rimM); lathe([[0, h * 0.955], [0.022, h * 0.945]], std('#17191b', 0.4)); if (side < 0) g.rotation.x = Math.PI; return g;
 }
 
-export interface Built { body: THREE.Object3D[]; wheels: { x: number; y: number; z: number; mesh: THREE.Object3D }[]; lamp: THREE.MeshStandardMaterial; brake: THREE.MeshStandardMaterial; glow: THREE.MeshStandardMaterial[]; stop: THREE.MeshStandardMaterial[] }
+export interface Built { body: THREE.Object3D[]; wheels: { x: number; y: number; z: number; /** Spins. */ mesh: THREE.Object3D; /** Steers but does not spin, in place of the usual disc and caliper. */ hub?: THREE.Object3D }[]; lamp: THREE.MeshStandardMaterial; brake: THREE.MeshStandardMaterial; glow: THREE.MeshStandardMaterial[]; stop: THREE.MeshStandardMaterial[] }
 const sheets = new Map<string, { map: THREE.Texture; glow: THREE.Texture; gloss: THREE.Texture; mask: THREE.Texture; lamps: number[][][]; bars: Sheet['bars']; rings: number[][]; bowl?: THREE.Texture }>();
 /** Floors and walls of the lamp recesses: the surface under each outline, set back, carrying the lamp as it was painted. */
 function recesses(d: Design, { lamps, bars, rings }: { lamps: number[][][]; bars: Sheet['bars']; rings: number[][] }, floor: THREE.Material, wall: THREE.Material, light: THREE.Material) {

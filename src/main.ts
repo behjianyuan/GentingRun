@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { EngineSound } from './audio';
 import { bestKey, loadBest, poseAt, Recorder, Run, saveBest } from './best';
 import { autopilot, Car } from './car';
-import { CarModel } from './carModel';
+import { CarModel, CUSTOM } from './carModel';
 import { CARS } from './cars';
 import { bendBars, makeRumble, rumbleStrips, strikes } from './rumble';
 import { Daytime, DAYTIMES, MOODS } from './daytime';
@@ -51,7 +51,7 @@ async function boot() {
   const choose = (i: number) => {
     pick = (i + CARS.length) % CARS.length; const c = CARS[pick], old = car; car = new Car(old.path, c, net); car.grip = old.grip; car.manual = old.manual; car.place(old.s); Object.assign(car, { x: old.x, z: old.z, y: old.y, psi: old.psi, vx: old.vx, s: old.s, lat: old.lat }); model.set(c); gauges.fit(c); localStorage.setItem('car', c.id);
     text('carname', c.name); text('driving', `${c.name} · ${c.engine}`); text('variant', c.variant); text('size', `${[c.l, c.w, c.h].map((v) => Math.round(v * 1000).toLocaleString('en')).join(' × ')} mm, ${c.tyre.w}/${c.tyre.a}R${c.tyre.r}${c.rear ? `, rear ${c.rear.w}/${c.rear.a}R${c.rear.r}` : ' tyres'}`); text('power', `${Math.round(c.hp)} hp`); text('torque', `${c.nm} Nm`); text('weight', `${c.kg.toLocaleString('en')} kg`); text('box', c.boxName);
-    text('sprint', c.sprint ? `${c.sprint} s` : c.sprintEst ? `About ${c.sprintEst} s (estimate)` : 'Not published'); text('top', c.top ? `${c.top} km/h` : 'Not published'); text('paint', c.paint.name + (c.paint.code ? `, ${c.paint.code}` : '')); $('swatch').style.background = c.paint.hex;
+    text('sprint', c.sprint ? `${c.sprint} s` : c.sprintEst ? `About ${c.sprintEst} s (estimate)` : 'Not published'); text('top', c.top ? `${c.top} km/h` : c.topEst ? `About ${c.topEst} km/h (estimate)` : 'Not published'); text('paint', c.paint.name + (c.paint.code ? `, ${c.paint.code}` : '')); $('swatch').style.background = c.paint.hex;
   };
   const traffic = new Traffic(up, down, gate.s, net), cars = new TrafficView(traffic); world.scene.add(cars.root); let level: Level = 'normal', knock = 0;
   const setLevel = (l: Level) => { level = l; localStorage.setItem('traffic', l); traffic.set(l, car); document.querySelectorAll<HTMLInputElement>('[name=traffic]').forEach((r) => { r.checked = r.value === l; }); };
@@ -119,16 +119,16 @@ async function boot() {
       tmp.set(car.x + Math.cos(k) * d, car.y + 2.1 + slope * d * Math.cos(k - car.psi) - 0.6, car.z + Math.sin(k) * d);
       look.set(car.x, car.y + 0.8, car.z); eye.lerp(tmp, snap ? 1 : 1 - Math.exp(-dt * 9));
     } else if (inside) {
-      // From the driver's seat, on the right: the view turns with the car itself, with no lag.
-      const lx = car.spec.wb / 2 - (car.spec.cab ?? 0) - 1.56, fx = Math.cos(car.psi), fz = Math.sin(car.psi); camYaw = car.psi;
-      eye.set(car.x + fx * lx - fz * 0.37, car.y + car.spec.h - 0.23 + slope * lx, car.z + fz * lx + fx * 0.37); look.set(eye.x + fx * 10, eye.y + slope * 10 - 0.75, eye.z + fz * 10);
+      // From the driver's seat, on the right (in the middle of a single-seater): the view turns with the car itself, with no lag.
+      const [lx, up, side] = CUSTOM[car.spec.id]?.eye ?? [car.spec.wb / 2 - (car.spec.cab ?? 0) - 1.56, car.spec.h - 0.23, 0.37], fx = Math.cos(car.psi), fz = Math.sin(car.psi); camYaw = car.psi;
+      eye.set(car.x + fx * lx - fz * side, car.y + up + slope * lx, car.z + fz * lx + fx * side); look.set(eye.x + fx * 10, eye.y + slope * 10 - 0.75, eye.z + fz * 10);
     } else {
       camYaw = snap ? car.psi : camYaw + angDiff(car.psi, camYaw) * (1 - Math.exp(-dt * (3.2 + v * 0.12)));
       const d = (5.3 + Math.max(0, 1.1 - cam.aspect) * 4) + v * 0.045 + car.ax * 0.06, cx = Math.cos(camYaw), cz = Math.sin(camYaw);
       tmp.set(car.x - cx * d, car.y + 2.05 - slope * d, car.z - cz * d); eye.x = tmp.x; eye.z = tmp.z; eye.y = snap ? tmp.y : eye.y + (tmp.y - eye.y) * (1 - Math.exp(-dt * 12));
       look.set(car.x + cx * 7, car.y + 1.05 + slope * 7, car.z + cz * 7);
     }
-    shake = Math.max(shake * Math.exp(-dt * 7), Math.min(0.22, car.impact * 0.05)); cam.position.copy(eye); cam.position.y = Math.max(cam.position.y + (Math.random() - 0.5) * shake, ground.at(eye.x, eye.z).y + 0.9); cam.position.x += (Math.random() - 0.5) * shake;
+    shake = Math.max(shake * Math.exp(-dt * 7), Math.min(0.22, car.impact * 0.05)); cam.position.copy(eye); cam.position.y = Math.max(cam.position.y + (Math.random() - 0.5) * shake, ground.at(eye.x, eye.z).y + (inside && state === 'drive' && CUSTOM[car.spec.id] ? 0.3 : 0.9)); cam.position.x += (Math.random() - 0.5) * shake;
     cam.lookAt(look); const seat = inside && state === 'drive', f = seat ? 68 : 60 + v * 0.42, near = seat ? 0.12 : 0.3; if (Math.abs(f - cam.fov) > 0.05 || cam.near !== near) { cam.fov = f; cam.near = near; cam.updateProjectionMatrix(); } snap = false; return along;
   };
 

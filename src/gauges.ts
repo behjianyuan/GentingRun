@@ -23,8 +23,8 @@ export class Gauges {
   private speed!: Dial; private rpm!: Dial;
   constructor(private a: SVGSVGElement, private b: SVGSVGElement, spec: CarSpec) { this.fit(spec); }
   fit(spec: CarSpec) {
-    this.speed = new Dial(this.a, 220, 20, 10, 'km/h', String);
-    this.rpm = new Dial(this.b, 8, 1, 0.25, 'rpm x1000', String, spec.redline / 1000);
+    const race = !!spec.aero; this.speed = new Dial(this.a, race ? 360 : 220, race ? 40 : 20, race ? 20 : 10, 'km/h', String);
+    this.rpm = new Dial(this.b, race ? 15 : 8, race ? 3 : 1, race ? 1 : 0.25, 'rpm x1000', String, spec.redline / 1000);
   }
   set(kmh: number, rpm: number, gear: string, dt: number) { this.speed.set(kmh, String(Math.round(kmh)), dt); this.rpm.set(rpm / 1000, gear, dt); }
 }

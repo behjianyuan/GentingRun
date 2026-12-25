@@ -58,6 +58,16 @@ it('each kind of engine pulls away in its own way', () => {
   expect(kick('mazda3-20-sedan').t80).toBeLessThan(kick('s70').t80 - 0.1); // no turbo to wait for
   const e = go('tesla-3'); expect(e.soft).toBeGreaterThan(0.9); expect(e.soft).toBeGreaterThan(e.hard * 0.97);
 });
+it('the F1 car corners, brakes and runs far past any road car, and its wings are why', () => {
+  const f1 = CARS.find((c) => c.aero)!, supra = CARS.find((c) => c.id === 'supra')!, flat = line(0, 4000);
+  /** Steady g on a bend of radius r held at a speed, or 0 if the car leaves its lane. */
+  const bend = (spec: typeof f1, kmh: number, r: number) => { const ring = new Path(Array.from({ length: 1200 }, (_, i) => [Math.cos((i * 4) / r) * r, 0, Math.sin((i * 4) / r) * r]).flat(), 4), c = new Car(ring, spec); c.place(8, 0); c.vx = kmh / 3.6; c.r = c.vx / r; let g = 0; for (let t = 0; t < 3; t += 1 / 60) { c.update(1 / 60, { throttle: c.kmh < kmh ? 1 : 0.1, brake: 0, steer: Math.max(-0.8, Math.min(0.8, -c.lat * 0.5 - Math.sin(c.psi - ring.at(c.s).psi) * 4)) }); if (Math.abs(c.lat) > 3) return 0; g = Math.abs(c.ay) / 9.81; } return g; };
+  expect(bend(f1, 200, 120)).toBeGreaterThan(2.4); expect(bend(supra, 200, 120)).toBe(0); // 2.6 g: the road car is off the road at once
+  expect(bend({ ...f1, aero: undefined }, 200, 120)).toBe(0); // the same tyres without the wings do not hold it
+  const stop = (spec: typeof f1) => { const c = new Car(flat, spec); c.place(4, 0); c.vx = 200 / 3.6; const s = c.s; while (c.vx > 0.3) c.update(1 / 60, { throttle: 0, brake: 1, steer: 0 }); return c.s - s; };
+  expect(stop(f1)).toBeLessThan(stop(supra) * 0.5);
+  const c = new Car(flat, f1); c.place(4, 0); run(c, 60, () => flatOut); expect(Math.abs(c.kmh - f1.topEst!)).toBeLessThan(6);
+});
 describe('toll', () => {
   it('makes the driver stop, takes payment, opens, and lets the car through', () => {
     const c = new Car(up), g = new TollGate(data.toll * data.step); c.place(g.s - 300); g.reset(c.s); let t = 0, stopped = false, hit = 0;

@@ -14,7 +14,7 @@ import { X70 } from './x70';
  */
 const DONOR = { civic: [CIVIC, 'civic-rs'], hrv: [HRV, 'hrv'], x70: [X70, 'x70'] } as const;
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-interface Look {
+export interface Look {
   id: string; from: keyof typeof DONOR; /** Black sills and wheel surrounds. */ clad?: boolean; /** Keep the donor's own face and tail. */ full?: boolean;
   /** Metres the top of the tail is pushed out to stand it upright, and the front overhang's share of both overhangs. The cabin slides back by the spec's cab. */
   box?: number; nose?: number; /** 0 to 1: how far the nose is raised and the windscreen stood up, for a square-cut body. */ square?: number;
@@ -29,7 +29,7 @@ interface Look {
   cuts?: number[][]; sill?: number; roof?: number; side?: (k: Sheet) => void; /** Door handles, [u, v] each. */ handle?: number[][]; /** Below 1, the nose and tail are squarer seen from above. */ flat?: number;
 }
 /** Points on the surface, [u, v], as the side view and the top view take them. */
-const sp = (k: Sheet, uv: number[][]) => uv.map(([u, v, c]) => { const q = surface(k.rows, u, v); return [q[0], q[1], c ?? 0]; }), tp = (k: Sheet, uv: number[][]) => uv.map(([u, v, c]) => { const q = surface(k.rows, u, v); return [q[0], v ? q[2] : 0, c ?? 0]; });
+export const sp = (k: Sheet, uv: number[][]) => uv.map(([u, v, c]) => { const q = surface(k.rows, u, v); return [q[0], q[1], c ?? 0]; }), tp = (k: Sheet, uv: number[][]) => uv.map(([u, v, c]) => { const q = surface(k.rows, u, v); return [q[0], v ? q[2] : 0, c ?? 0]; });
 function drawn(o: Look, d: Design, from: CarSpec, s: CarSpec): Design {
   const cuts = o.cuts!, sill = o.sill ?? 0.2, rows: Row[] = d.rows.map((r, i) => {
     const [x, top, belt, wide = 1] = cuts[i], t0 = r[0][1], b0 = r[2][1], s0 = r[5][1], w0 = Math.max(...r.map((q) => q[2])), cabin = t0 - b0 > 0.15;
@@ -42,7 +42,7 @@ function drawn(o: Look, d: Design, from: CarSpec, s: CarSpec): Design {
     parts: o.parts && (() => ({ parts: o.parts!(W, s, at), glow: [] })), paint: (k) => { o.side!(k); k.warp = W; if (o.full) { k.faceOnly = true; d.paint(k, rows); k.faceOnly = false; } o.face(k); k.warp = undefined; },
   };
 }
-function derive(o: Look): Design {
+export function derive(o: Look): Design {
   const [d, donor] = DONOR[o.from], from = CARS.find((c) => c.id === donor)!, s = CARS.find((c) => c.id === o.id)!, xa = from.wb / 2, fo0 = d.noseX - xa, ro0 = -d.tailX - xa, over = s.l - s.wb, fo = over * (o.nose ?? fo0 / (fo0 + ro0)), ro = over - fo;
   if (o.cuts) return drawn(o, d, from, s);
   const M = ([x, y, z]: P3): P3 => {
@@ -61,34 +61,34 @@ function derive(o: Look): Design {
 }
 
 // Pieces every face is put together from. Lamp outlines are [u, v] on the surface; grilles are [z, y] seen from the front.
-const black = '#0b0c0d', chrome = '#d3d7da', seam = 'rgba(40,44,48,.75)', NS: ('nose' | 'side')[] = ['nose', 'side'], RS: ('rear' | 'side')[] = ['rear', 'side'];
+export const black = '#0b0c0d', chrome = '#d3d7da', seam = 'rgba(40,44,48,.75)', NS: ('nose' | 'side')[] = ['nose', 'side'], RS: ('rear' | 'side')[] = ['rear', 'side'];
 /** Both halves of a shape given from the centre line out and back to it. */
-const sym = (h: number[][]) => [...h, ...h.slice(1, -1).reverse().map(([z, y, c]) => [-z, y, c ?? 0])];
-const headlamp = (k: Sheet, o: number[][], drl: number[][], w = 8) => { k.wrap(k.g, o, '#0c0e10', NS, ['#050606', 3]); k.wrap(k.g, drl, '', NS, ['#eef4f7', w], true); k.wrap(k.e, drl, '', NS, ['#fff', w], true); };
-const eyes = (k: Sheet, at: number[][], r = 10) => { for (const [u, v] of at) for (const [x, y] of k.dots('nose', u, v)) { for (const [q, c] of [[r + 3, '#262d33'], [r, '#97a2a9'], [r - 3, '#eef4f7']] as const) { k.g.fillStyle = c; k.g.beginPath(); k.g.arc(x, y, q, 0, 7); k.g.fill(); } k.e.fillStyle = '#fff'; k.e.beginPath(); k.e.arc(x, y, r - 2, 0, 7); k.e.fill(); } };
-const grille = (k: Sheet, p: number[][], kind: 'hex' | 'bars' | 'plain' = 'hex', line?: [string, number]) => {
+export const sym = (h: number[][]) => [...h, ...h.slice(1, -1).reverse().map(([z, y, c]) => [-z, y, c ?? 0])];
+export const headlamp = (k: Sheet, o: number[][], drl: number[][], w = 8) => { k.wrap(k.g, o, '#0c0e10', NS, ['#050606', 3]); k.wrap(k.g, drl, '', NS, ['#eef4f7', w], true); k.wrap(k.e, drl, '', NS, ['#fff', w], true); };
+export const eyes = (k: Sheet, at: number[][], r = 10) => { for (const [u, v] of at) for (const [x, y] of k.dots('nose', u, v)) { for (const [q, c] of [[r + 3, '#262d33'], [r, '#97a2a9'], [r - 3, '#eef4f7']] as const) { k.g.fillStyle = c; k.g.beginPath(); k.g.arc(x, y, q, 0, 7); k.g.fill(); } k.e.fillStyle = '#fff'; k.e.beginPath(); k.e.arc(x, y, r - 2, 0, 7); k.e.fill(); } };
+export const grille = (k: Sheet, p: number[][], kind: 'hex' | 'bars' | 'plain' = 'hex', line?: [string, number]) => {
   k.fill(k.g, 'nose', p, black, line); if (kind === 'hex') k.mesh('nose', p, 0.075, 0.022, '#3d4347');
   if (kind === 'bars') { const g = k.g; g.save(); k.path(g, p.map(([z, y, c]) => [...k.at('nose', z, y), c ?? 0]), true); g.clip(); for (let y = 0.2; y < 1.1; y += 0.045) k.stroke('nose', [[-1, y], [1, y]], '#4a5156', 5); g.restore(); }
 };
-const plate = (k: Sheet, view: 'nose' | 'rear', y: number) => k.fill(k.g, view, [[-0.26, y + 0.11, 1], [0.26, y + 0.11, 1], [0.26, y, 1], [-0.26, y, 1]], '#0d0f11', ['#33383c', 2]);
-const band = (k: Sheet, view: 'nose' | 'rear', y: number, clad = false) => { const p = [[-0.98, y, 1], [0, y + 0.012], [0.98, y, 1], [0.98, 0.1, 1], [-0.98, 0.1, 1]]; if (clad) k.matt(view, p); else k.fill(k.g, view, p, black); };
+export const plate = (k: Sheet, view: 'nose' | 'rear', y: number) => k.fill(k.g, view, [[-0.26, y + 0.11, 1], [0.26, y + 0.11, 1], [0.26, y, 1], [-0.26, y, 1]], '#0d0f11', ['#33383c', 2]);
+export const band = (k: Sheet, view: 'nose' | 'rear', y: number, clad = false) => { const p = [[-0.98, y, 1], [0, y + 0.012], [0.98, y, 1], [0.98, 0.1, 1], [-0.98, 0.1, 1]]; if (clad) k.matt(view, p); else k.fill(k.g, view, p, black); };
 /** A line of light right across the nose. */
-const frontBar = (k: Sheet, u: number, w = 7) => { const l = [[u, 0], [u, 1.2], [u + 0.06, 2.35]]; k.wrap(k.g, l, '', ['nose'], ['#eef4f7', w], true); k.wrap(k.e, l, '', ['nose'], ['#fff', w], true); };
+export const frontBar = (k: Sheet, u: number, w = 7) => { const l = [[u, 0], [u, 1.2], [u + 0.06, 2.35]]; k.wrap(k.g, l, '', ['nose'], ['#eef4f7', w], true); k.wrap(k.e, l, '', ['nose'], ['#fff', w], true); };
 /** A recessed tail lamp with its raised light line. Given on the surface, or as it is seen from behind and the side. */
-const tail = (k: Sheet, o: number[][], led: number[][], colour = '#8e1119', from?: number) => {
+export const tail = (k: Sheet, o: number[][], led: number[][], colour = '#8e1119', from?: number) => {
   if (from) { o = k.seen(o, from); led = k.seen(led, from); } k.lamp(o); k.wrap(k.g, o, colour, RS, ['#1a0507', 3]); k.bar(led); k.wrap(k.g, led, '', RS, ['#e0222a', 9], true); k.wrap(k.e, led, '', RS, ['#fff', 9], true);
 };
 /** Boot or hatch seam and number plate, where each donor has them. */
-const back = (k: Sheet, from: keyof typeof DONOR) => {
+export const back = (k: Sheet, from: keyof typeof DONOR) => {
   const [a, b, c, y] = from === 'civic' ? [0.99, 0.86, 0.605, 0.69] : from === 'hrv' ? [1.2, 1.0, 0.655, 0.72] : [1.25, 1.0, 0.68, 0.75], w = from === 'civic' ? 0.6 : 0.625;
   k.stroke('rear', [[-w + 0.04, a], [-w, b], [-w + 0.03, c + 0.075], [-w + 0.13, c + 0.01], [0, c], [w - 0.13, c + 0.01], [w - 0.03, c + 0.075], [w, b], [w - 0.04, a]], seam, 3); plate(k, 'rear', y);
 };
-const both = (f: (s: number) => void) => { f(1); f(-1); };
+export const both = (f: (s: number) => void) => { f(1); f(-1); };
 /**
  * The sides of a two-door car, on the surface: one long side window split by a pillar, a single door, the bonnet's edge and a
  * windscreen. a to b is the window along the belt, c where it ends in a point, p the pillar, d0 and d1 the door's edges.
  */
-const coupe = (k: Sheet, a: number, b: number, c: number, p: number, d0: number, d1: number, lean = 0) => {
+export const coupe = (k: Sheet, a: number, b: number, c: number, p: number, d0: number, d1: number, lean = 0) => {
   const day = [[a, 1.93, 1], [(a + b) / 2, 1.94], [b, 1.93], [c, 1.7, 1], [b - 0.15, 1.24], [(a + b) / 2 + 0.5, 1.16], [9, 1.17], [8.5, 1.42]]; k.fill(k.g, 'side', sp(k, day), black, [black, 9]); k.glass('side', sp(k, day));
   k.stroke('side', sp(k, [[p, 1.17], [p + 0.03, 1.93]]), '#0a0b0c', 13); k.stroke('side', sp(k, [[7.9, 1.9], [8.25, 1.55]]), '#15181a', 7);
   k.stroke('side', sp(k, [[d0 + 0.25, 1.98], [d0, 2.5], [d0 + 0.02, 3.6], [d0 + 0.1, 4.7], [(d0 + d1) / 2, 4.78], [d1 - lean, 4.7], [d1 - lean * 0.4, 3.6], [d1, 2.5], [d1, 1.98]]), seam, 2.5);
@@ -99,7 +99,7 @@ const coupe = (k: Sheet, a: number, b: number, c: number, p: number, d0: number,
  * The sides of a four-door: one side window from a to e along the belt, ending in a point at c, with the middle pillar at b; doors
  * from d0 to d1, the second ending over the rear wheel. clad adds black sills and wheel surrounds: [half wheelbase, hub height, arch].
  */
-const saloon = (k: Sheet, a: number, b: number, e: number, c: number, d0: number, d1: number, clad?: number[]) => {
+export const saloon = (k: Sheet, a: number, b: number, e: number, c: number, d0: number, d1: number, clad?: number[]) => {
   const day = [[a, 1.93, 1], [(a + e) / 2, 1.94], [e, 1.93], [c, 1.62, 1], [e - 0.25, 1.22], [(a + e) / 2 + 0.3, 1.15], [9, 1.16], [8.5, 1.42]]; k.fill(k.g, 'side', sp(k, day), black, [black, 9]); k.glass('side', sp(k, day));
   k.stroke('side', sp(k, [[b, 1.15], [b + 0.03, 1.93]]), '#0a0b0c', 13); k.stroke('side', sp(k, [[7.9, 1.9], [8.25, 1.55]]), '#15181a', 7);
   for (const u of [d0, b, d1]) k.stroke('side', sp(k, [[u + (u === d0 ? 0.25 : 0), 1.98], [u, 2.6], [u, u === d1 ? 3.7 : 4.65]]), seam, 2.5); k.stroke('side', sp(k, [[d0, 4.65], [d1 - 1.1, 4.68]]), seam, 2.5);
@@ -107,14 +107,14 @@ const saloon = (k: Sheet, a: number, b: number, e: number, c: number, d0: number
   if (clad) { const [ax, hub, arch] = clad; k.matt('side', [[ax, hub + 0.07, 1], [-ax, hub + 0.07, 1], [-ax, 0.1, 1], [ax, 0.1, 1]]); k.surround(ax, hub, arch + 0.075); k.matt('side', [[ax, hub + 0.02, 1], [3, hub + 0.06, 1], [3, 0.1, 1], [ax, 0.1, 1]]); k.matt('side', [[-ax, hub + 0.04, 1], [-3, hub + 0.2, 1], [-3, 0.1, 1], [-ax, 0.1, 1]]); }
   k.glass('top', tp(k, [[7.12, 0, 1], [7.16, 0.6], [7.4, 0.98, 1], [8.2, 0.99], [8.86, 0.97, 1], [8.92, 0.5], [8.94, 0, 1]])); k.fill(k.g, 'top', tp(k, [[7.0, 0, 1], [7.04, 0.6], [7.3, 1.02, 1], [7.4, 0.98, 1], [7.16, 0.6], [7.12, 0, 1]]), '#08090a');
 };
-const HATCH = [[16.15, 0], [16.2, 0.8], [16.5, 1.25], [17.45, 1.3], [17.6, 0.7], [17.62, 0]];
+export const HATCH = [[16.15, 0], [16.2, 0.8], [16.5, 1.25], [17.45, 1.3], [17.6, 0.7], [17.62, 0]];
 /** The screen in a tailgate, given as its right half on the surface. */
-const rearGlass = (k: Sheet, uv: number[][]) => { const half = uv.map(([u, v, c]) => { const q = surface(k.rows, u, v); return [q[2], q[1], c ?? 0]; }); k.glass('rear', [...half, ...half.slice(1, -1).reverse().map(([z, y, c]) => [-z, y, c])]); };
+export const rearGlass = (k: Sheet, uv: number[][]) => { const half = uv.map(([u, v, c]) => { const q = surface(k.rows, u, v); return [q[2], q[1], c ?? 0]; }); k.glass('rear', [...half, ...half.slice(1, -1).reverse().map(([z, y, c]) => [-z, y, c])]); };
 /**
  * The sides of a square four-door: upright windows in one black band with pillars at b and c, two doors from d0 to d1 with the
  * second ending over the rear wheel, black sills, bumpers and wheel surrounds. ax, hub and arch place the wheels.
  */
-const wagon = (k: Sheet, b: number, c: number, d0: number, d1: number, ax: number, hub: number, arch: number) => {
+export const wagon = (k: Sheet, b: number, c: number, d0: number, d1: number, ax: number, hub: number, arch: number) => {
   const day = [[7.75, 1.94, 1], [14.75, 1.94, 1], [14.8, 1.17, 1], [9.0, 1.15, 1], [8.45, 1.45]]; k.fill(k.g, 'side', sp(k, day), black, [black, 14]); k.glass('side', sp(k, [[7.75, 1.94, 1], [b - 0.07, 1.94, 1], [b - 0.07, 1.16, 1], [9.0, 1.15, 1], [8.45, 1.45]])); for (const [u0, u1] of [[b + 0.07, c], [c + 0.75, 14.75]]) k.glass('side', sp(k, [[u0, 1.94, 1], [u1, 1.94, 1], [u1, 1.17, 1], [u0, 1.17, 1]]));
   for (let i = 0; i < 6; i++) k.stroke('side', sp(k, [[c + 0.12, 1.3 + i * 0.1], [c + 0.62, 1.3 + i * 0.1]]), '#23272b', 3);
   for (const u of [d0, b, d1]) k.stroke('side', sp(k, [[u, 1.98], [u, 3], [u, u === d1 ? 3.7 : 4.6]]), seam, 3); k.stroke('side', sp(k, [[d0, 4.6], [d1 - 1.2, 4.6]]), seam, 3); k.stroke('side', sp(k, [[7.0, 2.03], [5.5, 2.06], [3.4, 2.04]]), seam, 3);
@@ -123,14 +123,14 @@ const wagon = (k: Sheet, b: number, c: number, d0: number, d1: number, ax: numbe
   k.glass('top', tp(k, [[7.12, 0, 1], [7.14, 0.6], [7.2, 1.0, 1], [8.86, 1.0, 1], [8.92, 0.5], [8.94, 0, 1]])); k.fill(k.g, 'top', tp(k, [[6.95, 0, 1], [6.97, 0.6], [7.05, 1.05, 1], [7.2, 1.0, 1], [7.14, 0.6], [7.12, 0, 1]]), '#08090a');
 };
 /** A panel or pane on the roof, in the top view: from row a to row b, out to v. */
-const lid = (k: Sheet, a: number, b: number, v: number) => tp(k, [[a, 0, 1], [a + 0.03, v * 0.6], [a + 0.12, v, 1], [b - 0.12, v, 1], [b - 0.03, v * 0.6], [b, 0, 1]]);
-const SLIM = [[3.1, 1.0, 1], [3.35, 1.7], [3.75, 2.25], [4.6, 2.5, 1], [3.8, 2.66], [3.1, 2.58, 1], [2.9, 2.05], [2.9, 1.3, 1]], SLIM_DRL = [[3.05, 1.2], [3.3, 1.75], [3.65, 2.2], [4.3, 2.46]];
+export const lid = (k: Sheet, a: number, b: number, v: number) => tp(k, [[a, 0, 1], [a + 0.03, v * 0.6], [a + 0.12, v, 1], [b - 0.12, v, 1], [b - 0.03, v * 0.6], [b, 0, 1]]);
+export const SLIM = [[3.1, 1.0, 1], [3.35, 1.7], [3.75, 2.25], [4.6, 2.5, 1], [3.8, 2.66], [3.1, 2.58, 1], [2.9, 2.05], [2.9, 1.3, 1]], SLIM_DRL = [[3.05, 1.2], [3.3, 1.75], [3.65, 2.2], [4.3, 2.46]];
 /** Lamps across the back of an HR-V shaped body, running round onto the flank. half: the lamp stops short of the middle. */
-const hatchLamp = (k: Sheet, top: number, low: number, colour: string, half = 0) => tail(k, [[half, top, 1], [0.6, top], [-1.8, top, 0, 1], [-1.66, top - 0.012, 1, 1], [-1.8, low, 0, 1], [0.6, low - 0.008], [half, low, 1]], [[half + 0.03, (top + low) / 2], [0.3, (top + low) / 2], [0.6, (top + low) / 2 - 0.003], [-1.8, (top + low) / 2, 0, 1], [-1.72, (top + low) / 2, 0, 1]], colour, 15);
+export const hatchLamp = (k: Sheet, top: number, low: number, colour: string, half = 0) => tail(k, [[half, top, 1], [0.6, top], [-1.8, top, 0, 1], [-1.66, top - 0.012, 1, 1], [-1.8, low, 0, 1], [0.6, low - 0.008], [half, low, 1]], [[half + 0.03, (top + low) / 2], [0.3, (top + low) / 2], [0.6, (top + low) / 2 - 0.003], [-1.8, (top + low) / 2, 0, 1], [-1.72, (top + low) / 2, 0, 1]], colour, 15);
 /** The same for an X70 shaped body, whose corner is rounder. */
-const suvLamp = (k: Sheet, top: number, low: number, colour: string, half = 0.36) => tail(k, [[half, low + 0.03, 1], [0.6, top - 0.02], [0.72, top], [-1.75, top, 0, 1], [-1.55, top - 0.05, 1, 1], [-1.8, low, 0, 1], [0.72, low], [0.6, low]], [[half + 0.06, low + 0.035], [0.6, (top + low) / 2], [0.72, (top + low) / 2 + 0.01], [-1.85, (top + low) / 2, 0, 1], [-1.65, (top + low) / 2 - 0.01, 0, 1]], colour, 15);
-const std = (color: string, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-const box = (w: number, h: number, d: number, m: THREE.Material, [x, y, z]: P3) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.castShadow = true; return q; };
+export const suvLamp = (k: Sheet, top: number, low: number, colour: string, half = 0.36) => tail(k, [[half, low + 0.03, 1], [0.6, top - 0.02], [0.72, top], [-1.75, top, 0, 1], [-1.55, top - 0.05, 1, 1], [-1.8, low, 0, 1], [0.72, low], [0.6, low]], [[half + 0.06, low + 0.035], [0.6, (top + low) / 2], [0.72, (top + low) / 2 + 0.01], [-1.85, (top + low) / 2, 0, 1], [-1.65, (top + low) / 2 - 0.01, 0, 1]], colour, 15);
+export const std = (color: string, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+export const box = (w: number, h: number, d: number, m: THREE.Material, [x, y, z]: P3) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.castShadow = true; return q; };
 
 const LOOKS: Look[] = [
   { id: 'saga', from: 'civic', rim: 'split', trim: 'black', sill: 0.2, flat: 0.8, handle: [[10.05, 2.55], [12.75, 2.55]], parts: bright,
@@ -272,13 +272,13 @@ const LOOKS: Look[] = [
   } },
 ];
 /** Mazda's shield grille over a bright wing that runs out under slim lamps. */
-function mazdaFace(k: Sheet, top: number, low: number, chin: number, rear: () => void) {
+export function mazdaFace(k: Sheet, top: number, low: number, chin: number, rear: () => void) {
   const h = top - low; grille(k, sym([[0, top], [0.42, top, 1], [0.54, top - h * 0.25], [0.44, low + h * 0.25], [0.2, low + 0.02], [0, low]]), 'hex');
   k.stroke('nose', [[-0.66, top - 0.04], [-0.5, low + h * 0.42], [-0.22, low + 0.02], [0, low - 0.012], [0.22, low + 0.02], [0.5, low + h * 0.42], [0.66, top - 0.04]], chrome, 7);
   headlamp(k, SLIM.map(([u, v, c]) => [u, v + 0.25, c ?? 0]), SLIM_DRL.map(([u, v]) => [u, v + 0.25]), 6); eyes(k, [[3.25, 1.85]], 9); band(k, 'nose', chin, true); plate(k, 'nose', chin - 0.13); rear();
 }
 /** What a square off-roader carries: the spare in its squarish case on the back door, roof rails and a step under the doors. */
-function kit(_: (p: P3) => P3, s: CarSpec) {
+export function kit(_: (p: P3) => P3, s: CarSpec) {
   const spare = s.id !== 'jetour-t1', top = s.id === 'jetour-t1' ? 1.78 : 1.805;
   const dark = std('#121315', 0.8), paint = std(s.paint.hex, 0.35, 0.3), slab = (half: number, r: number, depth: number, m: THREE.Material, x: number) => {
     const f = new THREE.Shape(), a = half - r; f.absarc(a, a, r, 0, Math.PI / 2); f.absarc(-a, a, r, Math.PI / 2, Math.PI); f.absarc(-a, -a, r, Math.PI, Math.PI * 1.5); f.absarc(a, -a, r, Math.PI * 1.5, Math.PI * 2);
@@ -289,11 +289,11 @@ function kit(_: (p: P3) => P3, s: CarSpec) {
   return out;
 }
 /** A bright strip along each door handle. */
-function bright(_: (p: P3) => P3, __: CarSpec, at?: (u: number, v: number) => P3) {
+export function bright(_: (p: P3) => P3, __: CarSpec, at?: (u: number, v: number) => P3) {
   const m = std('#d3d7da', 0.2, 0.9); return [[10.05, 2.55], [12.75, 2.55]].flatMap(([u, v]) => { const [x, y, z] = at!(u, v); return [1, -1].map((q) => box(0.17, 0.009, 0.036, m, [x, y + 0.004, q * z])); });
 }
 /** A tall wing on two stands. */
-function wing(M: (p: P3) => P3, s: CarSpec) {
+export function wing(M: (p: P3) => P3, s: CarSpec) {
   const m = new THREE.MeshPhysicalMaterial({ color: '#0b0c0d', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 }), [x, y] = M([-2.1, 1.02, 0]), w = s.w - 0.12;
   const tx = M([-2.346, 0.3, 0])[0] + 0.03, chrome = std('#c4c9cc', 0.2, 0.85), soot = std('#0b0c0d', 0.8), pipe = (r: number, z: number) => [[r, 0.16, chrome], [r - 0.007, 0.162, soot]].map(([q, l, mat]) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(q as number, q as number, l as number, 24).rotateZ(Math.PI / 2), mat as THREE.Material); c.position.set(tx, 0.27, z); return c; });
   const blade = box(0.24, 0.022, w, m, [x - 0.02, y + 0.2, 0]); blade.rotation.z = -0.1; return [blade, ...pipe(0.052, 0), ...pipe(0.04, 0.115), ...pipe(0.04, -0.115), // three pipes in the middle, the centre one larger

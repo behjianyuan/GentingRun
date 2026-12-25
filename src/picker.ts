@@ -1,9 +1,9 @@
 import { CarSpec } from './cars';
 
-export const KINDS = ['Sedans and hatchbacks', 'SUVs', 'Sports cars', 'Electric'];
-const SPORT = /^(mx5|supra|gr-yaris|civic-type-r|bmw330i|arteon)$/;
+export const KINDS = ['Sedans and hatchbacks', 'SUVs', 'MPVs', 'Sports cars', 'Race cars', 'Electric'];
+const SPORT = /^(mx5|supra|gr-yaris|civic-type-r|bmw330i|arteon)$/, MPV = /^(innova|alphard|vellfire)$/;
 /** Which group a car is listed under: an index into KINDS. */
-export const kindOf = (c: CarSpec) => (c.box === 'ev' && !c.hybrid ? 3 : SPORT.test(c.id) ? 2 : c.h > 1.55 ? 1 : 0);
+export const kindOf = (c: CarSpec) => (c.box === 'ev' && !c.hybrid ? 5 : c.aero ? 4 : SPORT.test(c.id) ? 3 : MPV.test(c.id) ? 2 : c.h > 1.55 ? 1 : 0);
 
 /** Fills the dialog with every car, grouped, and returns the function that opens it with the current car marked. */
 export function garage(el: HTMLDialogElement, cars: CarSpec[], pick: (i: number) => void) {

@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { CarSpec } from './cars';
 import { cockpit, cockpitOf } from './cockpit';
 import { flagSeats } from './flagship';
+import { DRAWN } from './looks';
 
 /**
  * Depth for a detailed car: the cabin seen through the glass, the soft shadow that sits it on the road, and the brakes
@@ -20,7 +21,7 @@ export function cabin(s: CarSpec): THREE.Object3D[] {
   out.push(...cockpit(s, AX - 0.5, T - 0.47));
   // Two front seats and a rear bench, each with head restraints.
   const seat = (x: number, z: number, w: number, lean: number, rests: number[]) => { put(pad(0.5, 0.15, w), leather, x + 0.06, base + 0.01, z); const top = T - 0.4, len = top - base; put(pad(0.14, len, w, 0.06), leather, x - 0.2 - Math.sin(lean) * len * 0.5, base + len * 0.5, z, lean); if (inlay) { put(pad(0.03, len * 0.72, w * 0.5, 0.012), inlay, x - 0.13 - Math.sin(lean) * len * 0.5, base + len * 0.5, z, lean); put(pad(0.36, 0.03, w * 0.5, 0.012), inlay, x + 0.08, base + 0.085, z); } for (const q of rests) put(pad(0.1, 0.17, 0.25, 0.04), leather, x - 0.215 - Math.sin(lean) * (len + 0.1), top + 0.1, z + q, lean * 0.6); };
-  const own = flagSeats(s, AX - 1.36, base); if (own) { out.push(...own); return out; } // five cars have seats of their own (flagship.ts)
+  const own = flagSeats(s, AX - 1.36, base) ?? DRAWN[s.id]?.seats?.(s, AX - 1.36, base); if (own) { out.push(...own); return out; } // some cars have seats of their own (flagship.ts, looks)
   for (const z of [-0.37, 0.37]) seat(AX - 1.36, z, 0.5, 0.32, [0]); if (!s.seats) seat(-s.wb / 2 + 0.5, 0, W - 0.52, 0.4, [-0.4, 0.4]);
   return out;
 }
