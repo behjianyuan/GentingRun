@@ -114,6 +114,12 @@ function skin(d: Design) {
 }
 
 const std = (color: string, roughness: number, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
+let behind: THREE.CanvasTexture | undefined;
+/** Mirror glass, inside and out: pale sky over a dark treeline over road, painted once and lit by the real sky, so it dims at night. No second render of the scene. */
+export const mirrorGlass = () => {
+  if (!behind) { const c = document.createElement('canvas'), g = c.getContext('2d')!, f = g.createLinearGradient(0, 0, 0, 64); c.width = 4; c.height = 64; for (const [at, hue] of [[0, '#c3d3de'], [0.42, '#e6ecef'], [0.47, '#56684f'], [0.6, '#46563f'], [0.64, '#6b6f71'], [1, '#4c5052']] as const) f.addColorStop(at, hue); g.fillStyle = f; g.fillRect(0, 0, 4, 64); behind = new THREE.CanvasTexture(c); behind.colorSpace = THREE.SRGBColorSpace; }
+  return std('#ffffff', 0.08, 1, { map: behind });
+};
 /** Deep paint: flake that glows in the body colour, as strong as the paint is metallic, under a full mirror-smooth lacquer. Painted from the outside only. */
 const DEEP = { side: THREE.FrontSide, roughness: 1.2, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.65 };
 /** Wheel and tyre at the size printed on the sidewall. */
@@ -188,7 +194,9 @@ export function buildBody(d: Design, s: CarSpec): Built {
   for (const z of [-1, 1]) {
     // Mirrors: smooth cap on a black foot. Handles: slim rounded bars.
     const shell = (up: boolean) => { const c = new THREE.SphereGeometry(1, 32, 20), p = c.attributes.position, box = (q: number, e: number) => Math.sign(q) * Math.abs(q) ** e; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = box(p.getY(i), 0.8), q = box(p.getZ(i), 0.72) * z, slim = 1 - 0.3 * Math.max(0, -q); p.setXYZ(i, x < 0 ? Math.max(x, -0.5) * 0.09 : box(x, 0.85) * 0.095, (up ? Math.max(y, -0.35) * 0.068 : Math.min(y, 0.2) * 0.056) * slim + q * 0.01, q * z * 0.122 * (1 - 0.14 * Math.max(0, x))); } c.computeVertexNormals(); return c; };
-    add(shell(true), trim, mx, my, z * mz).rotation.y = z * -0.16; add(shell(false), gloss, mx - 0.004, my - 0.012, z * mz).rotation.y = z * -0.16; add(new THREE.BoxGeometry(0.012, 0.1, 0.17), std('#10161b', 0.05, 0.6), mx - 0.055, my, z * mz); add(new THREE.CapsuleGeometry(0.022, 0.12, 4, 10).rotateX(Math.PI / 2), dark, mx + 0.01, my - 0.055, z * (mz - 0.105));
+    // The glass follows the outline of the housing's flat back and stops short of it, so the housing frames it: a dark seal, then the mirror. It is lit as if tipped up to the sky; upright, it would mirror only dark ground to a driver looking down at it.
+    const pane = (k: number, back: number) => { const g = new THREE.CircleGeometry(1, 48), p = g.attributes.position, box = (q: number, e: number) => Math.sign(q) * Math.abs(q) ** e; for (let i = 0; i < p.count; i++) { const q = box(p.getX(i), 0.72), y = box(p.getY(i), 0.8) * (1 - 0.27 * Math.max(0, -q * z)); p.setXY(i, q * 0.11 * k, y * 0.061 * k + q * z * 0.009); g.attributes.normal.setXYZ(i, 0, 0.5, 0.87); g.attributes.uv.setY(i, 0.5 + y / 2); } return g.rotateY(-Math.PI / 2).translate(-back, 0, 0); };
+    add(shell(true), trim, mx, my, z * mz).rotation.y = z * -0.16; add(shell(false), gloss, mx - 0.004, my - 0.012, z * mz).rotation.y = z * -0.16; add(pane(0.93, 0.0505), dark, mx, my, z * mz).rotation.y = z * -0.16; add(pane(0.85, 0.052), mirrorGlass(), mx, my, z * mz).rotation.y = z * -0.16; add(new THREE.CapsuleGeometry(0.022, 0.12, 4, 10).rotateX(Math.PI / 2), dark, mx + 0.01, my - 0.055, z * (mz - 0.105));
     for (const q of d.handles) add(new THREE.CapsuleGeometry(0.0145, 0.17, 6, 14).rotateZ(Math.PI / 2 - 0.03), trim, q.x, q.y, z * (flank(q.x, q.y) + 0.002)).scale.z = 0.9;
     if (d.pipes && !(d.onePipe && z < 0)) { add(new THREE.CylinderGeometry(0.041, 0.041, 0.16, 24, 1, true).rotateZ(Math.PI / 2), std('#c4c9cc', 0.2, 0.85, { side: THREE.DoubleSide }), d.tailX + 0.19, 0.262, z * d.pipes); add(new THREE.CircleGeometry(0.039, 20).rotateY(-Math.PI / 2), dark, d.tailX + 0.15, 0.262, z * d.pipes); }
   }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mirrorGlass } from './body';
 import { CarSpec } from './cars';
 import { flagship } from './flagship';
 import { drawnParts } from './looks';
@@ -191,7 +192,7 @@ export function cockpit(s: CarSpec, dashX: number, top: number): THREE.Object3D[
   if (inlay) { for (const z of [-1, 1]) turn.add(slab(0.026, 0.006, R * 0.42, inlay).translateY(-0.027).translateZ(z * R * 0.6)); if (k.wheel.spokes === 3) turn.add(slab(0.024, 0.05, 0.022, inlay).translateY(-R * 0.62)); }
   if (k.wheel.mark) turn.add(slab(0.036, 0.012, 0.022, new THREE.MeshBasicMaterial({ color: k.wheel.mark })).translateY(R));
   // Rear-view mirror, and a card on each door with its armrest, handle and switches.
-  const mirror = put(new THREE.Group(), dashX - 0.66, s.h - 0.175, 0, 0, 0.22); mirror.add(box(pad(0.028, 0.06, 0.23, 0.014), black), slab(0.003, 0.046, 0.21, std('#7d93a6', 0.08, 1)).translateX(-0.015), slab(0.02, 0.07, 0.02, black).translateY(0.05).translateX(0.02));
+  const mirror = put(new THREE.Group(), dashX - 0.66, s.h - 0.175, 0, 0, 0.22); mirror.add(box(pad(0.028, 0.06, 0.23, 0.014), black), slab(0.003, 0.046, 0.21, mirrorGlass()).translateX(-0.015), slab(0.02, 0.07, 0.02, black).translateY(0.05).translateX(0.02));
   const doorTop = k.door === 'paint' ? new THREE.MeshPhysicalMaterial({ color: s.paint.hex, roughness: 0.36, metalness: s.paint.metal * 0.6, clearcoat: 1 }) : k.door ? std(k.door, 0.6) : undefined, dh = top - 0.03 - 0.43;
   for (const side of [-1, 1]) { const z = side * (W / 2 - 0.14);
     put(box(pad(1.1, dh, 0.03, 0.012), trim), dashX - 0.8, 0.43 + dh / 2, z); put(box(pad(0.5, 0.05, 0.075, 0.02), std(k.seats, 0.6)), dashX - 0.95, top - 0.2, z - side * 0.04); put(slab(0.09, 0.02, 0.012, chrome), dashX - 0.62, top - 0.1, z - side * 0.017);
