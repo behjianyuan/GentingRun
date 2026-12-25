@@ -16,7 +16,8 @@ export interface Cockpit {
   /** Dashboard: its colour, a strip of another colour across its face, a honeycomb mesh over that strip, a softer lower pad, a line of ambient light, and whether it wraps round the driver. */
   dash: { colour: string; band?: string; mesh?: boolean; pad?: string; light?: string; wrap?: boolean;
     /** Its outline seen from the side, from under the windscreen over the top and down the face: [metres towards the driver from the face, metres below the top]. */ line: Line;
-    /** How round its corners are, how far below the top the soft pad runs from and to, and a tray let into the passenger's side. */ r?: number; padV?: [number, number]; shelf?: boolean };
+    /** How round its corners are, how far below the top the soft pad runs from and to, and a tray let into the passenger's side. */ r?: number; padV?: [number, number]; shelf?: boolean;
+    /** Height of its top above the road in metres, for a tall car whose windscreen starts lower than the usual place (0.47 below the roof), so the dash does not stand up behind the glass. */ top?: number };
   /** The hood over the instruments: width, height and length in metres, and its shape from the driver's seat (2 a round arch, 10 a box). */
   hood?: { w: number; h: number; l: number; n?: number };
   /** The centre stack below the screen: its width, its outline from the side like the dashboard's, and its colour where that differs. */
