@@ -306,11 +306,14 @@ const tesla = (tall: boolean): Face => ({ kmh: { x: 0.8, y: 0.17, h: 0.17, colou
   g.fillStyle = '#eceef0'; g.fillRect(0, H * 0.88, W, H * 0.12); for (let i = 0; i < 7; i++) { rr(g, W * (0.3 + i * 0.055) - H * 0.032, H * 0.908, H * 0.064, H * 0.064, H * 0.014, ['#3aa655', '#5b6770', '#16181b', '#d6a52f', '#8d9297', '#2f9a5a', '#7a4fd6'][i]); glyph(g, ['phone', 'cam', 'grid', 'note', 'gear', 'nav', 'radio'][i], W * (0.3 + i * 0.055), H * 0.94, H * 0.04); }
   side(g, W * 0.06, H * 0.965, W * 0.05, '#3a3f45', tall ? 0.6 : 0.2); for (const x of [0.2, 0.86]) T(g, '‹  20.0  ›', W * x, H * 0.94, H * 0.05, '#16181b');
 } });
-/** Proton S70: two rows of coloured app tiles on a dark screen, the heating along the bottom. */
+/** Proton S70, as photographed (paultan.org gallery, Feb 2026): a map on the left, the car and its range in the middle, the weather over two rows of four app tiles on the right, the heating along the bottom. */
 const appGrid: Draw = (g, W, H) => {
   g.fillStyle = '#0b0d12'; g.fillRect(0, 0, W, H); T(g, 'Guest', W * 0.04, H * 0.07, H * 0.04, '#c9ced2', 'left'); T(g, '10:45', W * 0.95, H * 0.07, H * 0.05, '#fff', 'right');
-  const icons = ['cam', 'grid', 'nav', 'play', 'gear', 'nav', 'note', 'user', 'radio', 'phone', 'cloud', 'gear', 'note', 'home'];
-  for (let i = 0; i < 14; i++) { const w = W * 0.118, h = H * 0.3, x = W * (0.045 + (i % 7) * 0.131), y = H * (0.15 + Math.floor(i / 7) * 0.34); rr(g, x, y, w, h, H * 0.02, '#1a1d25'); rr(g, x + w / 2 - h * 0.22, y + h * 0.16, h * 0.44, h * 0.44, h * 0.1, PALETTE[(i * 5) % 7]); glyph(g, icons[i], x + w / 2, y + h * 0.38, h * 0.28); g.fillStyle = '#c9ced2'; g.fillRect(x + w * 0.25, y + h * 0.78, w * 0.5, h * 0.05); }
+  rr(g, W * 0.03, H * 0.13, W * 0.33, H * 0.7, H * 0.025, '#1b2836'); for (const [a, b, c, d] of [[0.04, 0.7, 0.35, 0.3], [0.1, 0.16, 0.27, 0.8], [0.04, 0.4, 0.22, 0.26], [0.19, 0.55, 0.35, 0.68], [0.04, 0.56, 0.16, 0.8]]) line(g, [W * a, H * b, W * c, H * d], '#3d566f', H * 0.018); glyph(g, 'nav', W * 0.2, H * 0.5, H * 0.09, '#6fb6ff');
+  rr(g, W * 0.38, H * 0.13, W * 0.25, H * 0.7, H * 0.025, '#1a1d25'); T(g, 'Vehicle Status', W * 0.395, H * 0.2, H * 0.04, '#c9ced2', 'left'); T(g, '590', W * 0.505, H * 0.34, H * 0.13, '#fff', 'center', 700); T(g, 'km', W * 0.585, H * 0.36, H * 0.045, '#c9ced2'); side(g, W * 0.505, H * 0.62, W * 0.2, '#e3e8ed');
+  rr(g, W * 0.65, H * 0.13, W * 0.32, H * 0.24, H * 0.025, '#1a1d25'); T(g, '26°C', W * 0.74, H * 0.25, H * 0.09, '#fff', 'center', 700); glyph(g, 'cloud', W * 0.89, H * 0.25, H * 0.1, '#c9ced2');
+  const icons = ['cam', 'grid', 'play', 'note', 'phone', 'radio', 'gear', 'user'];
+  for (let i = 0; i < 8; i++) { const w = W * 0.071, h = H * 0.2, x = W * (0.65 + (i % 4) * 0.083), y = H * (0.4 + Math.floor(i / 4) * 0.225); rr(g, x, y, w, h, H * 0.02, PALETTE[(i * 5) % 7]); glyph(g, icons[i], x + w / 2, y + h / 2, h * 0.42); }
   T(g, 'LO', W * 0.4, H * 0.92, H * 0.05, '#fff'); glyph(g, 'fan', W * 0.5, H * 0.92, H * 0.05, '#fff'); T(g, 'LO', W * 0.6, H * 0.92, H * 0.05, '#fff'); glyph(g, 'grid', W * 0.9, H * 0.92, H * 0.045, '#fff'); glyph(g, 'home', W * 0.95, H * 0.92, H * 0.045, '#fff');
 };
 /** Proton X70: cards side by side. The car and its range, the weather, the date, and a few apps. */
