@@ -53,6 +53,7 @@ it('each kind of engine pulls away in its own way', () => {
   const kick = (id: string, to = 1) => { const c = new Car(line(0), CARS.find((q) => q.id === id)!), a: number[] = [], jumps: number[] = []; c.place(4, 0); c.vx = 50 / 3.6; const hold = () => Math.max(0.06, Math.min(1, 0.1 + (50 / 3.6 - c.vx) * 2)); run(c, 20, () => ({ ...flatOut, throttle: hold() })); const p = hold(); for (let i = 1; i <= 150; i++) { const v = c.vx, g = c.gear; c.update(1 / 60, { ...flatOut, throttle: Math.min(to, p + (i / 60) * GAS) }); a.push(c.vx - v); if (c.gear !== g && i <= 90) jumps.push(c.gear - g); } return { jumps, t80: (a.findIndex((q) => q >= Math.max(...a) * 0.8) + 1) / 60 }; };
   for (const id of ['mazda3-20-sedan', 's70', 'bmw330i']) expect(kick(id).jumps, id).toEqual([-2]);
   const supra = kick('supra').jumps; expect(supra[0]).toBe(-3); expect(supra.filter((j) => j < 0).length).toBe(1); // quick enough to run out of second gear and change up inside the 1.5 s
+  expect(kick('civic-type-r').jumps.filter((j) => j < 0).length).toBe(1); // a manual in the real car: the driver takes about 0.4 s and goes straight to the right gear
   expect(kick('mazda3-20-sedan', 0.5).jumps[0]).toBe(-1); // half a pedal still drops a single gear
   expect(kick('mazda3-20-sedan').t80).toBeLessThan(kick('s70').t80 - 0.1); // no turbo to wait for
   const e = go('tesla-3'); expect(e.soft).toBeGreaterThan(0.9); expect(e.soft).toBeGreaterThan(e.hard * 0.97);
