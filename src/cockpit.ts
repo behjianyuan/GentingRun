@@ -43,8 +43,10 @@ const jetour: Partial<Cockpit> = { tray: true, screen: { kind: 'tablet', inch: 1
 // From photographs of each car's Malaysian right-hand-drive model (paultan.org galleries, 2021 to 2026).
 export const COCKPITS: Record<string, Partial<Cockpit>> = {
   s70: { tray: true, wheel: { spokes: 3, flat: true, hub: 'trap', trim: SILVER }, cluster: 'panel', glow: '#4fd8d0', screen: { kind: 'tablet', inch: 12.3 }, dash: { colour: K, band: '#0a0b0c', light: '#aeb4b9', line: [[-0.3, 0.03], [-0.1, 0], [0.015, 0.03], [0, 0.07], [-0.012, 0.08], [-0.012, 0.125], [0.025, 0.145], [0.02, 0.25], [-0.1, 0.31]] }, vents: 'strip', shift: 'stub', console: 'high', tunnel: '#1c1d20', seats: '#1f2023', hood: { w: 0.38, h: 0.105, l: 0.2, n: 2.6 }, stack: { w: 0.26, line: [[-0.3, 0.1], [0, 0.14], [0.06, 0.3], [0.1, 0.46]] } },
-  'mazda3-sedan': { ...mazda3, seats: '#3d1519', door: '#3d1519' }, // Malaysian cars: black dash with dark burgundy leather in the sedan
-  'mazda3-hatch': { ...mazda3, dash: { ...mazda3.dash!, pad: '#7a1c22' }, seats: '#86202a', door: '#7a1c22' }, // red leather and a red dash pad in the hatchback
+  // Bermaz's specification sheet (22 April 2026), the same for the 1.5L and 2.0L High Plus: black leather in the sedan, burgundy in the liftback; 10.25-inch centre display,
+  // 7-inch TFT between two dials, head-up display thrown onto the windscreen (no pop-up panel), eight speakers. Bose, the 360-degree camera and black mirrors are the 2.0 High Plus SV's alone.
+  'mazda3-sedan': mazda3,
+  'mazda3-hatch': { ...mazda3, dash: { ...mazda3.dash!, pad: '#6b1a22' }, seats: '#701c25', door: '#6b1a22' },
   'civic-rs': { ...civic, cluster: 'dials', glow: '#f2f2f2' },
   'civic-ehev': civic,
   'civic-type-r': { ...civic, plate: true, wheel: { spokes: 3, hub: 'trap', rim: '#1b1b1d', badge: '#d2232a' }, glow: '#ff4a3d', dash: { colour: K, mesh: true, line: CIVIC }, shift: 'stick', tunnel: '#8f9499', seats: '#c2151c', floor: '#a3161c' },

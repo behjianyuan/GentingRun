@@ -12,8 +12,11 @@ import { mazdaFront, mazdaTail, openings, tailOpenings } from './mazdaFront';
  *   windscreen top 0.22 m ahead of the middle of the wheelbase; mirrors 2.06 m tip to tip; exhaust tips 1.155 m apart, 0.29 m up, 80 mm across;
  *   tail lamp rings 0.93 m up, at 0.51 and 0.65 m (hatchback) or 0.52 and 0.67 m (sedan) either side of the middle; hatchback spoiler tip
  *   1.62 m behind the middle of the wheelbase at 1.34 m, its glass running from there down to 1.03 m just above the lamps.
- * Trim from paultan.org's launch report and galleries (5 November 2025): both bodies on the same ten-spoke 18-inch wheel, grey on the sedan and
- * black on the hatchback; bright wing under the sedan's studded grille, dark wing under the hatchback's black mesh; one round exhaust tip each
+ * Malaysian trim from Bermaz's own specification sheet (kentico.mazda.com.my/Specification/2026/Mazda3.pdf, 22 April 2026): 1.5 and 2.0 High Plus are the same
+ * car outside but for the 2.0L's sliding glass sunroof (both bodies) and three more paints (Ceramic Metallic, Deep Crystal Blue, Snowflake White Pearl);
+ * 18x7J alloys on 215/45 R18 on all, silver on the sedan and grey on the liftback (black only on the 2.0 High Plus SV, with black mirrors); body-coloured
+ * mirrors; LED lamps with signature rings and steering-responsive beams on all; rear spoiler and wiper on the liftback only; kerb 1,402 kg sedan, 1,400 liftback (2.0L).
+ * Other trim from paultan.org's launch report and galleries (5 November 2025): both bodies on the same ten-spoke 18-inch wheel; bright wing under the sedan's studded grille, dark wing under the hatchback's black mesh; one round exhaust tip each
  * side on every engine; no sunroof on the 1.5L. The catalogue's equipment tables give the same split of wing and wheel finishes.
  */
 const FRONT: Row[] = [
@@ -78,7 +81,7 @@ const livery = (body: Body, fine = false, sunroof = true) => (k: Sheet) => {
   // Bonnet, windscreen, roof and (sedan) rear screen from above.
   glass('top', [[1.01, 0, 1], [1.0, 0.3], [0.915, 0.612, 1], [0.5, 0.58], [0.15, 0.535, 1], [0.185, 0.25], [0.195, 0, 1]]); // widened 2 cm a side and carried 3 cm further back than drawn, where the real glass is blacked out, to keep the pillar and header slim from the driver's seat
   fill(g, 'top', [[1.05, 0, 1], [1.035, 0.3], [0.94, 0.64, 1], [0.905, 0.62, 1], [0.985, 0.3], [1.0, 0, 1]], '#0a0b0c');
-  stroke('top', [[0.16, 0.53], [-0.6, 0.505], [-1.2, 0.49]], 'rgba(0,0,0,.45)', 3); { const roof = [[0.1, 0, 1], [0.09, 0.4], [0.05, 0.43, 1], [-0.42, 0.42, 1], [-0.44, 0, 1]]; if (sunroof && fine) glass('top', roof, ['#0a0b0c', 5]); else if (sunroof) fill(g, 'top', roof, '#0d1013'); }
+  stroke('top', [[0.16, 0.53], [-0.6, 0.505], [-1.2, 0.49]], 'rgba(0,0,0,.45)', 3); { const roof = [[-0.02, 0, 1], [-0.03, 0.34], [-0.07, 0.385, 1], [-0.43, 0.38, 1], [-0.46, 0.34], [-0.47, 0, 1]]; if (sunroof) glass('top', roof, ['#0a0b0c', 5]); } // the 2.0L's sunroof; ponytail: size judged from photographs (about 0.77 m by 0.45 m of glass), Mazda's drawing shows the plain roof
   if (body === 'sedan') { glass('top', [[-1.2, 0, 1], [-1.185, 0.3], [-1.15, 0.475, 1], [-1.5, 0.49], [-1.8, 0.5, 1], [-1.86, 0.25], [-1.875, 0, 1]]); stroke('top', [[-1.9, 0], [-1.88, 0.3], [-1.83, 0.515], [-2.25, 0.5]], seam, 3); }
   // Bonnet edge: across the nose, over the lamps and back along the wings.
   const lid = [[3.42, 0], [3.44, 0.6], [3.5, 1.2], [3.72, 1.72], [4.4, 1.74], [5.5, 1.66], [6.5, 1.58], [7.02, 1.42]]; wrap(g, lid, '', ['nose', 'top', 'side'], [seam, 3], true); wrap(g, lid.map(([u, v]) => [u + 0.05, v - 0.04]), '', ['nose', 'top', 'side'], ['rgba(255,255,255,.10)', 3], true);
@@ -108,6 +111,9 @@ const livery = (body: Body, fine = false, sunroof = true) => (k: Sheet) => {
   fill(g, 'rear', hatch ? [[-0.9, 0.36, 1], [-0.52, 0.4], [0.52, 0.4], [0.9, 0.36, 1], [0.9, 0.1, 1], [-0.9, 0.1, 1]] : [[-0.74, 0.35, 1], [-0.5, 0.385], [0.5, 0.385], [0.74, 0.35, 1], [0.74, 0.1, 1], [-0.74, 0.1, 1]], black);
   both((s) => fill(g, 'rear', [[0.555 * s, 0.44, 1], [0.765 * s, 0.446, 1], [0.765 * s, 0.412, 1], [0.575 * s, 0.405, 1]], '#c2161c', ['#3a0507', 2])); stroke('rear', [[-0.8, 0.6], [-0.6, 0.62]], soft, 2); stroke('rear', [[0.8, 0.6], [0.6, 0.62]], soft, 2);
 };
+/** The black fins that close the gap between the liftback's spoiler and its glass at each side. */
+const fins = () => { const s = new THREE.Shape([[-1.6, 1.3], [-1.655, 1.292], [-1.77, 1.2], [-1.72, 1.205]].map(([x, y]) => new THREE.Vector2(x, y))), m = new THREE.MeshStandardMaterial({ color: '#0b0c0d', roughness: 0.3 });
+  return [-0.562, 0.546].map((z) => { const k = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.018, bevelEnabled: false }), m); k.position.z = z; k.castShadow = true; return k; }); };
 /** One round exhaust tip each side on every engine, 1.155 m apart and tucked up under the bumper. */
 const tips = (tailX: number) => { const chrome = new THREE.MeshStandardMaterial({ color: '#c9cdd0', roughness: 0.18, metalness: 0.9, side: THREE.DoubleSide }), soot = new THREE.MeshStandardMaterial({ color: '#0b0b0c', roughness: 0.9 }), out: THREE.Object3D[] = [];
   for (const z of [-0.5775, 0.5775]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.039, 0.14, 28, 1, true).rotateZ(Math.PI / 2), chrome), c = new THREE.Mesh(new THREE.CircleGeometry(0.038, 24).rotateY(-Math.PI / 2), soot); t.position.set(tailX + 0.2, 0.29, z); c.position.set(tailX + 0.18, 0.29, z); t.castShadow = true; out.push(t, c); } return out; };
@@ -119,13 +125,13 @@ const bonnet = (p: P3, u: number) => { if (u < 3.05 || u > 7) return; const t = 
 const shaped = rows.sedan; for (const r of Object.values(rows)) ridges.set(r, (p, u) => { bonnet(p, u); flanks(p, 1.3625, 0.335, 0.354, 2.28, r === rows.sedan ? -2.38 : -2.18); });
 // The aerial is printed in the glass: there is no fin on the roof, so the one every body carries is put away inside the floor.
 const NOFIN: P3 = [0, 0.456, 0];
-const common = { wings: true, noseX: 2.28, arch: 0.354, rim: 'ten', mirror: [0.56, 1.04, 0.925], trim: 'paint', pipes: 0, fin: NOFIN, handles: [{ x: -0.084, y: 0.862, z: 0.853 }, { x: -1.02, y: 0.878, z: 0.862 }] } satisfies Partial<Design>;
+const common = { wings: true, noseX: 2.28, arch: 0.354, rim: 'tenEven', mirror: [0.56, 1.04, 0.925], trim: 'paint', pipes: 0, fin: NOFIN, handles: [{ x: -0.084, y: 0.862, z: 0.853 }, { x: -1.02, y: 0.878, z: 0.862 }] } satisfies Partial<Design>;
 const deep = { ...common, rows: shaped, parts: () => { const f = mazdaFront(shaped, 'sedan'), t = mazdaTail(shaped); return { parts: [...f.parts, ...t.parts, ...tips(-2.38)], glow: f.glow, stop: t.stop }; }, tail: 17, tailX: -2.38 };
-const five = { ...common, rows: rows.hatch, parts: () => { const f = mazdaFront(rows.hatch, 'hatch'); return { parts: [...f.parts, ...tips(-2.18)], glow: f.glow }; }, tail: 16, tailX: -2.18 };
-/** The 1.5L and the 2.0L share every panel; in Malaysia only the 2.0L has the glass sunroof. The sedan's wheels are grey, the hatchback's black. */
+const five = { ...common, rows: rows.hatch, parts: () => { const f = mazdaFront(rows.hatch, 'hatch'); return { parts: [...f.parts, ...tips(-2.18), ...fins()], glow: f.glow }; }, tail: 16, tailX: -2.18 };
+/** The 1.5L and the 2.0L share every panel; in Malaysia only the 2.0L has the glass sunroof. The sedan's wheels are silver, the liftback's grey. */
 export const MAZDA3: Record<Body | 'sedan15' | 'hatch15', Design> = {
   sedan15: { ...deep, key: 'mazda3-sedan-15', paint: livery('sedan', true, false) },
   sedan: { ...deep, key: 'mazda3-sedan-20', paint: livery('sedan', true) },
-  hatch15: { ...five, key: 'mazda3-hatch-15', rim: 'tenDark', paint: livery('hatch', false, false) },
-  hatch: { ...five, key: 'mazda3-hatch-20', rim: 'tenDark', paint: livery('hatch') },
+  hatch15: { ...five, key: 'mazda3-hatch-15', rim: 'tenGrey', paint: livery('hatch', false, false) },
+  hatch: { ...five, key: 'mazda3-hatch-20', rim: 'tenGrey', paint: livery('hatch') },
 };
