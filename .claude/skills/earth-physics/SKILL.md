@@ -49,6 +49,15 @@ The owner's rule: every movement follows real physics. Research the governing eq
 3. Run the harness. If 0-100 is **faster** than published by more than 0.3 s, set `hold` (torque share in gears 1-2, or the low half of a CVT) until it matches. If it is **slower**, check power, weight, gear ratios and tyre grip before touching anything else; there is no knob that adds power.
 4. Check top speed without help: if the car cannot reach its published top speed, the published figure or the Cd is wrong (the HR-V's "200 km/h" was; Honda says 170).
 
+## Cars with wings (the F1 car)
+
+- `aero: { cl, cd }`: `cl` is Cl·A in m² (downforce ½ρ·Cl·A·v², wings closed), `cd` is the drag area Cd·A with wings closed. The spec's own `cd` × area is the drag with wings open.
+- Downforce adds to tyre load, not to mass: grip, brake force and rolling resistance use `load`; inertia and weight transfer use mass.
+- A racing car's published weight includes the driver, so no 75 kg is added (`laden()`).
+- Its brakes need `pedal` above the 1.5 default, or brake force, not grip, limits it at speed.
+- Road-car reality checks (100-0 in 30-44 m, skidpad under 1.15 g) do not apply; the F1 test has its own (about 65 m from 200 km/h, 2.6 g at 200 km/h).
+- A hybrid whose engine drives through the gears (F1, `box` not `'ev'`) loses only gearbox efficiency; an e-CVT hybrid's engine power goes through generator and motor, 0.87.
+
 ## Mistakes made the first time, and what to do instead
 
 - **One grip number for everything.** `mu` used to be both the cornering and the braking coefficient, so either the skidpad or the stopping distance had to be wrong (it was the stopping distance: 65 m). A tyre grips about 1.2 times harder along than across, and the skidpad figure sits about 10% below the tyre's own coefficient because of load transfer. Keep the two apart.
@@ -59,6 +68,8 @@ The owner's rule: every movement follows real physics. Research the governing eq
 - **A line comment in a one-line test.** `// note` in the middle of a dense one-line test body commented out the rest of the line, and every car "failed". Use `/* */` inside a line.
 - **Trusting one published number.** Malaysian listings give the CX-5 2.5T 8.8 s; American tests measure about 6.6 s. Where sources disagree, say so in the car's comment and in the report.
 - **Research agents come back thin.** Textbooks and Car and Driver are paywalled or blocked to tools; expect half the figures to be "not found" and several to be second-hand. Ask for sources with each number and treat "unverified" as an estimate.
+- **Starting a test from a state no car is ever in.** Setting a car down mid-bend at full speed with its wheels straight made even the F1 car run 3.5 m wide (into the barrier, which then hid how wide). Enter below the target speed and build up, and remember the barrier clamps `lat` near 3.5 m.
+- **One slow or stuck scenario starves the other test files** and shows up as a timeout somewhere unrelated. Fix the failing test first, then re-run before chasing the timeout.
 - **Scratch tests in `src/`** are picked up by `npx vitest run`. Name them `zz.*.test.ts` and delete them before committing.
 - **Long silences.** Say in a line what you are doing every few steps.
 

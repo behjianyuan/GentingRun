@@ -12,7 +12,7 @@ A browser driving game on the real road from Plaza Tol Gombak up the Karak highw
 
 ## Cars
 
-All 28 are on the menu's All cars button.
+All 33 are on the menu's All cars button.
 
 - Proton S70, 1.5T i-GT
 - Honda Civic, 1.5L T RS
@@ -42,6 +42,11 @@ All 28 are on the menu's All cars button.
 - Toyota GR Supra, 3.0 Track Edition
 - Volkswagen Arteon, R-Line 2.0 TSI 4Motion
 - Proton Saga, 1.5 Premium
+- Mercedes-AMG F1, W17 E Performance (2026)
+- Toyota Innova Zenix, 2.0 HEV
+- Toyota Alphard, 2.4T Executive Lounge
+- Toyota Vellfire, 2.5 HEV Executive Lounge
+- Perodua Myvi, 1.5 AV
 
 ## Play locally
 
@@ -61,8 +66,9 @@ Drive either road, either way. The divider opens about every 600 m for crossing 
 ## How it works
 
 - `tools/` turns OpenStreetMap roads and buildings plus open elevation tiles into `public/data`. To rebuild: `node tools/fetch-osm.mjs`, `node tools/fetch-elevation.mjs`, `npm run data`.
-- `src/car.ts` is the physics: tyre slip, weight transfer, hill gravity and three gearbox types. `src/cars.ts` holds the 28 cars; `src/picker.ts` is the All cars dialog that lists them in groups.
+- `src/car.ts` is the physics: tyre slip, weight transfer, hill gravity and three gearbox types. `src/cars.ts` holds the 33 cars; `src/picker.ts` is the All cars dialog that lists them in groups.
 - `src/body.ts` builds the smooth car bodies and wheels; `src/mazda3.ts`, `src/city.ts`, `src/civic.ts`, `src/vios.ts`, `src/almera.ts`, `src/s70.ts`, `src/hrv.ts`, `src/x70.ts` and `src/bmw330.ts` hold each shape and its paintwork.
+- `src/looks/` holds the five newest cars, one file each: body, cockpit and displays. The Formula 1 car builds its whole model there, as an open-wheeled single-seater fits none of the shared bodies. In `src/cars.ts` it is the only car with `aero`: its wings add grip with the square of speed and lie flat on straights.
 - `src/cabin.ts` adds depth to every car: the cabin behind see-through glass, the soft shadow under it and the brakes behind the spokes. `flanks()` in `src/body.ts` presses a shoulder, a door hollow, arch lips and a rear haunch into every body. Tail lamps are set back into the body under a smoked lens: `lamp()` in `src/body.ts` cuts the outline and puts the painted lamp on the floor of the recess. Raised light bars and rings stand on that floor (`bar()` and `ring()`), following each car's painted light line.
 - `src/network.ts` joins the roads into a loop and picks where the divider opens; `src/breaks.ts` draws the gaps, hatching and posts.
 - `src/world.ts` builds terrain, road, forest and buildings, streaming detail around the car.
@@ -78,6 +84,7 @@ Drive either road, either way. The divider opens about every 600 m for crossing 
 - All thirteen car bodies are shaped by eye from photographs, to the published length, width, height and wheelbase. The back of the S70 is a guess, as its photographs show only the front and side, and the Almera was drawn without a side-on view. The X70 was drawn without a side-on view. Its track widths, those of the 330i, the 330i's turning radius and the gear ratios of both are estimates, as the Malaysian spec sheets leave them out. The Mazda 3's grille, lamps and trim are separate parts drawn from close-up photographs (`src/mazdaFront.ts`); the back of the hatchback is a guess.
 - First World Hotel (`src/firstWorld.ts`) uses the mapped outlines of its two towers, with colours, lift shafts and plaza roof from photographs. Its height and the exact roof layout are estimates, and the older photographs may not match the plaza roof today.
 - Every car handles according to its specs (`chassisOf()` in `src/cars.ts`): grip, tyre response, weight split, steering speed and body roll are worked out from tyre size, body height, wheelbase and drivetrain. Makers publish none of these, so the results are estimates. Turbo lag, how much the hybrids' batteries add and the speed at which their engines take over, kickdown pauses and engine voices are estimates too, as are the Mazda 0-100 km/h times (about 12.3 s for the 1.5L, 9.4 s for the 2.0L). The cabin is generic, not each car's own.
+- The Formula 1 car's power, weight, size and tyres are Mercedes' and the 2026 rules' figures; its torque, gearing, downforce, drag, 0-100 km/h and top speed are estimates.
 - Gear ratios, redlines and drivetrain losses are estimates, tuned to match the published performance.
 - Paint names and codes are the makers'. On-screen colours are visual matches, because makers do not publish RGB values.
 - The divider breaks follow photographs in style, but their positions are chosen for straight, level road rather than surveyed.

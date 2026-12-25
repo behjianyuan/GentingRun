@@ -36,7 +36,7 @@ describe.each(CARS)('$name $variant', (spec) => {
   });
   it('stops and coasts like a real car', () => {
     // 100-0 km/h on a dry road: magazines measure 34 to 44 m for family cars and 30 to 36 m for sports cars on summer tyres (auto motor und sport, Car and Driver's 70-0 mph scaled, WapCar).
-    const b = new Car(line(0), spec); b.place(4, 0); b.vx = 100 / 3.6; const s0 = b.s; while (b.vx > 0.3) b.update(1 / 60, { throttle: 0, brake: 1, steer: 0 }); expect(b.s - s0).toBeGreaterThan(30); expect(b.s - s0).toBeLessThan(44);
+    const b = new Car(line(0), spec); b.place(4, 0); b.vx = 100 / 3.6; const s0 = b.s; while (b.vx > 0.3) b.update(1 / 60, { throttle: 0, brake: 1, steer: 0 }); expect(b.s - s0).toBeGreaterThan(spec.aero ? 15 : 30); expect(b.s - s0).toBeLessThan(spec.aero ? 25 : 44); // a Formula 1 car, on slicks: 17 to 20 m
     // Coasting at 100 km/h with a breath of throttle, so nothing but air and tyres slows the car: ½ρ·Cd·A·v² + f·m·g comes to 0.025 to 0.05 g for a road car.
     if (spec.box !== 'ev') { const k = new Car(line(0), spec); k.place(4, 0); k.vx = 102 / 3.6; run(k, 1, () => ({ throttle: 0.06, brake: 0, steer: 0 })); const v = k.vx; run(k, 2, () => ({ throttle: 0.06, brake: 0, steer: 0 })); const g = (v - k.vx) / 2 / 9.81; expect(g).toBeGreaterThan(0.01); expect(g).toBeLessThan(0.05); } // the low end is a big engine, whose breath of throttle gives some of it back
   });
@@ -51,7 +51,7 @@ it('matches instrumented tests of the real cars: quarter mile and steady corneri
   const skid = (id: string) => { const r = new Car(ring, CARS.find((q) => q.id === id)!); r.place(8, 0); r.vx = 10; let g = 0; for (let t = 0; t < 60 && Math.abs(r.lat) < 1.5; t += 1 / 60) { const steer = Math.max(-1, Math.min(1, -r.lat * 0.5 - Math.sin(r.psi - ring.at(r.s).psi) * 4)); r.update(1 / 60, { throttle: r.vx < 10 + t * 0.3 ? 0.6 : 0, brake: 0, steer }); g = Math.max(g, (r.vx * r.vx + r.vy * r.vy) / (R + r.lat) / 9.81); } return g; };
   // Car and Driver: 330i 0.94 g, Model 3 Performance 0.92 (Edmunds 0.97), CX-5 Turbo 0.78, Civic Type R 1.02, Supra 1.07; Edmunds: Model Y 0.89.
   for (const [id, g] of [['bmw330i', 0.94], ['tesla-3', 0.95], ['cx5', 0.78], ['civic-type-r', 1.02], ['supra', 1.07], ['tesla-y', 0.89]] as const) expect(Math.abs(skid(id) - g), id).toBeLessThan(0.08);
-  for (const c of CARS) { const g = skid(c.id); expect(g, c.id).toBeGreaterThan(0.68); expect(g, c.id).toBeLessThan(1.15); } // economy tyres on a tall body to track-day tyres on a low one
+  for (const c of CARS.filter((q) => !q.aero)) { const g = skid(c.id); expect(g, c.id).toBeGreaterThan(0.68); expect(g, c.id).toBeLessThan(1.15); } // economy tyres on a tall body to track-day tyres on a low one
 });
 it('each kind of engine pulls away in its own way', () => {
   /** Seconds to 30, 60 and 100 km/h from rest, and the pull in g around 0.3, 1.0 and 1.3 s, with the pedal pressed as the game presses it. */
@@ -77,6 +77,16 @@ it('each kind of engine pulls away in its own way', () => {
   expect(kick('mazda3-20-sedan', 0.5).jumps[0]).toBe(-1); // half a pedal still drops a single gear
   expect(kick('mazda3-20-sedan').t80).toBeLessThan(kick('s70').t80 - 0.1); // no turbo to wait for
   const e = go('tesla-3'); expect(e.soft).toBeGreaterThan(0.9); expect(e.soft).toBeGreaterThan(e.hard * 0.97);
+});
+it('the F1 car corners, brakes and runs far past any road car, and its wings are why', () => {
+  const f1 = CARS.find((c) => c.aero)!, supra = CARS.find((c) => c.id === 'supra')!, flat = line(0, 4000);
+  /** Steady g on a bend of radius r held at a speed, or 0 if the car leaves its lane. */
+  const bend = (spec: typeof f1, kmh: number, r: number) => { const ring = new Path(Array.from({ length: 1200 }, (_, i) => [Math.cos((i * 4) / r) * r, 0, Math.sin((i * 4) / r) * r]).flat(), 4), c = new Car(ring, spec); c.place(8, 0); c.vx = (kmh * 0.75) / 3.6; c.r = c.vx / r; let g = 0; for (let t = 0; t < 5; t += 1 / 60) { /* joins the bend at three quarters of the speed and builds up to it: set down at full speed with its wheels straight, even the F1 car runs 3.5 m wide before its steering catches up */ c.update(1 / 60, { throttle: c.kmh < kmh ? 1 : 0.1, brake: 0, steer: Math.max(-0.8, Math.min(0.8, -c.lat * 0.5 - Math.sin(c.psi - ring.at(c.s).psi) * 4)) }); if (Math.abs(c.lat) > 3) return 0; g = Math.max(g, Math.abs(c.ay) / 9.81); } return g; };
+  expect(bend(f1, 200, 120)).toBeGreaterThan(2.4); expect(bend(supra, 200, 120)).toBe(0); // 2.6 g: the road car is off the road at once
+  expect(bend({ ...f1, aero: undefined }, 200, 120)).toBe(0); // the same tyres without the wings do not hold it
+  const stop = (spec: typeof f1) => { const c = new Car(flat, spec); c.place(4, 0); c.vx = 200 / 3.6; const s = c.s; while (c.vx > 0.3) c.update(1 / 60, { throttle: 0, brake: 1, steer: 0 }); return c.s - s; };
+  expect(stop(f1)).toBeLessThan(stop(supra) * 0.55); // about 65 m against 127 m. It was under half while a road car's full pedal meant half a g; with real brakes the Supra stops at 1.2 g
+  const c = new Car(flat, f1); c.place(4, 0); run(c, 60, () => flatOut); expect(Math.abs(c.kmh - f1.topEst!)).toBeLessThan(6);
 });
 describe('toll', () => {
   it('makes the driver stop, takes payment, opens, and lets the car through', () => {

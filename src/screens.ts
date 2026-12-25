@@ -11,23 +11,23 @@ export interface Face {
   /** Speed in figures: its middle and the height of a figure, as fractions of the panel. */ kmh?: { x: number; y: number; h: number; colour: string };
   /** A bar of revs drawn fully lit, under a cover of the panel's own colour that draws back to the right as revs rise. */ revs?: { x0: number; x1: number; y: number; h: number; max: number; colour: string };
 }
-type G = CanvasRenderingContext2D;
+export type G = CanvasRenderingContext2D;
 /** Where cockpit.ts puts the round instruments' bezels, the panel's width over its height, and the car's accent colour. */
-type Make = (glow: string, at: { x: number; r: number }[], ar: number) => Face;
+export type Make = (glow: string, at: { x: number; r: number }[], ar: number) => Face;
 
-const rad = (d: number) => (d * Math.PI) / 180, INK = '#eef0f1', BLACK = '#050607', RED = '#d2232a';
-const T = (g: G, s: string, x: number, y: number, px: number, c = '#fff', align: CanvasTextAlign = 'center', weight = 500) => { g.font = `${weight} ${Math.round(px)}px sans-serif`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(s, x, y); };
-const rr = (g: G, x: number, y: number, w: number, h: number, r: number, fill?: string, edge?: string, lw = 2) => { g.beginPath(); g.roundRect(x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } if (edge) { g.strokeStyle = edge; g.lineWidth = lw; g.stroke(); } };
-const arc = (g: G, x: number, y: number, r: number, a0: number, a1: number, c: string, lw: number) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.arc(x, y, r, rad(a0), rad(a1), a1 < a0); g.stroke(); };
-const dot = (g: G, x: number, y: number, r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-const line = (g: G, p: number[], c: string, lw: number) => { g.strokeStyle = c; g.lineWidth = lw; g.lineJoin = g.lineCap = 'round'; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
-const poly = (g: G, p: number[], c: string) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.fill(); };
-const shade = (g: G, W: number, H: number, top: string, bottom: string) => { const k = g.createLinearGradient(0, 0, 0, H); k.addColorStop(0, top); k.addColorStop(1, bottom); g.fillStyle = k; g.fillRect(0, 0, W, H); };
-const halo = (g: G, x: number, y: number, r: number, c: string) => { const k = g.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, c); k.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = k; g.fillRect(x - r, y - r, r * 2, r * 2); };
+export const rad = (d: number) => (d * Math.PI) / 180, INK = '#eef0f1', BLACK = '#050607', RED = '#d2232a';
+export const T = (g: G, s: string, x: number, y: number, px: number, c = '#fff', align: CanvasTextAlign = 'center', weight = 500) => { g.font = `${weight} ${Math.round(px)}px sans-serif`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(s, x, y); };
+export const rr = (g: G, x: number, y: number, w: number, h: number, r: number, fill?: string, edge?: string, lw = 2) => { g.beginPath(); g.roundRect(x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } if (edge) { g.strokeStyle = edge; g.lineWidth = lw; g.stroke(); } };
+export const arc = (g: G, x: number, y: number, r: number, a0: number, a1: number, c: string, lw: number) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.arc(x, y, r, rad(a0), rad(a1), a1 < a0); g.stroke(); };
+export const dot = (g: G, x: number, y: number, r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+export const line = (g: G, p: number[], c: string, lw: number) => { g.strokeStyle = c; g.lineWidth = lw; g.lineJoin = g.lineCap = 'round'; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
+export const poly = (g: G, p: number[], c: string) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.fill(); };
+export const shade = (g: G, W: number, H: number, top: string, bottom: string) => { const k = g.createLinearGradient(0, 0, 0, H); k.addColorStop(0, top); k.addColorStop(1, bottom); g.fillStyle = k; g.fillRect(0, 0, W, H); };
+export const halo = (g: G, x: number, y: number, r: number, c: string) => { const k = g.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, c); k.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = k; g.fillRect(x - r, y - r, r * 2, r * 2); };
 /** A row of blocks, the first few lit: fuel, charge, temperature. */
-const segs = (g: G, x: number, y: number, w: number, h: number, n: number, on: number, c: string) => { g.fillStyle = c; for (let i = 0; i < n; i++) { g.globalAlpha = i < on ? 1 : 0.25; g.fillRect(x + (w / n) * i, y, (w / n) * 0.78, h); } g.globalAlpha = 1; };
+export const segs = (g: G, x: number, y: number, w: number, h: number, n: number, on: number, c: string) => { g.fillStyle = c; for (let i = 0; i < n; i++) { g.globalAlpha = i < on ? 1 : 0.25; g.fillRect(x + (w / n) * i, y, (w / n) * 0.78, h); } g.globalAlpha = 1; };
 /** Plain pictograms for the screens' icons: nobody's logo. */
-function glyph(g: G, kind: string, x: number, y: number, s: number, c = '#fff') {
+export function glyph(g: G, kind: string, x: number, y: number, s: number, c = '#fff') {
   g.save(); g.translate(x, y); g.strokeStyle = g.fillStyle = c; g.lineWidth = s * 0.13; g.lineCap = g.lineJoin = 'round'; g.beginPath();
   if (kind === 'note') { g.arc(-s * 0.2, s * 0.3, s * 0.19, 0, 7); g.fill(); g.beginPath(); g.moveTo(-s * 0.02, s * 0.3); g.lineTo(-s * 0.02, -s * 0.42); g.lineTo(s * 0.36, -s * 0.28); g.stroke(); }
   else if (kind === 'phone') { g.lineWidth = s * 0.24; g.arc(0, s * 0.55, s * 0.7, rad(222), rad(318)); g.stroke(); }
@@ -45,14 +45,14 @@ function glyph(g: G, kind: string, x: number, y: number, s: number, c = '#fff') 
   g.restore();
 }
 /** A car from the side, s long, standing on y: a plain silhouette, from a low coupé (boxy 0) to an upright off-roader (1). */
-function side(g: G, x: number, y: number, s: number, c: string, boxy = 0.3) {
+export function side(g: G, x: number, y: number, s: number, c: string, boxy = 0.3) {
   const t = s * (0.26 + boxy * 0.12), b = s * (0.15 + boxy * 0.04), q = boxy * 0.1;
   poly(g, [x - s * 0.5, y - s * 0.05, x - s * 0.5, y - b, x - s * (0.3 + q), y - b - s * 0.02, x - s * (0.16 + q), y - t, x + s * (0.2 + q), y - t, x + s * (0.38 + q * 0.8), y - b - s * 0.01, x + s * 0.5, y - b + s * 0.02, x + s * 0.5, y - s * 0.05], c);
   poly(g, [x - s * (0.26 + q), y - b - s * 0.025, x - s * (0.15 + q), y - t + s * 0.025, x + s * (0.18 + q), y - t + s * 0.025, x + s * (0.32 + q * 0.8), y - b - s * 0.02], '#20252b');
   for (const d of [-0.3, 0.31]) { dot(g, x + s * d, y - s * 0.05, s * 0.085, '#15171a'); dot(g, x + s * d, y - s * 0.05, s * 0.042, '#9aa0a6'); }
 }
 /** A car from behind and a little above, the way driver-assistance displays draw the car you are in. */
-function rear(g: G, x: number, y: number, s: number, c: string, tall = false) {
+export function rear(g: G, x: number, y: number, s: number, c: string, tall = false) {
   const h = s * (tall ? 0.86 : 0.68); g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(x, y + h * 0.52, s * 0.6, s * 0.09, 0, 0, 7); g.fill();
   rr(g, x - s / 2, y - h * 0.08, s, h * 0.58, s * 0.12, c); poly(g, [x - s * 0.42, y - h * 0.02, x - s * 0.31, y - h * 0.5, x + s * 0.31, y - h * 0.5, x + s * 0.42, y - h * 0.02], c);
   poly(g, [x - s * 0.34, y - h * 0.06, x - s * 0.27, y - h * 0.42, x + s * 0.27, y - h * 0.42, x + s * 0.34, y - h * 0.06], '#30363d');
@@ -60,13 +60,13 @@ function rear(g: G, x: number, y: number, s: number, c: string, tall = false) {
   g.fillStyle = '#1a1c1f'; g.fillRect(x - s * 0.46, y + h * 0.42, s * 0.15, h * 0.12); g.fillRect(x + s * 0.31, y + h * 0.42, s * 0.15, h * 0.12);
 }
 /** A car from straight above, s long. */
-const plan = (g: G, x: number, y: number, s: number, c: string) => { rr(g, x - s * 0.23, y - s / 2, s * 0.46, s, s * 0.12, c); rr(g, x - s * 0.18, y - s * 0.26, s * 0.36, s * 0.15, s * 0.04, '#20252b'); rr(g, x - s * 0.17, y + s * 0.2, s * 0.34, s * 0.1, s * 0.03, '#20252b'); };
+export const plan = (g: G, x: number, y: number, s: number, c: string) => { rr(g, x - s * 0.23, y - s / 2, s * 0.46, s, s * 0.12, c); rr(g, x - s * 0.18, y - s * 0.26, s * 0.36, s * 0.15, s * 0.04, '#20252b'); rr(g, x - s * 0.17, y + s * 0.2, s * 0.34, s * 0.1, s * 0.03, '#20252b'); };
 /** The ten figures side by side: a speed readout is three squares that each show one of them. */
 export const numerals = (colour: string): Draw => (g, W, H) => { for (let i = 0; i < 10; i++) T(g, String(i), (W / 10) * (i + 0.5), H * 0.54, H * 0.98, colour, 'center', 600); };
 
 /** A round scale. r is in panel heights; major and minor are the steps between marks, every the figures to skip, div what the figures are divided by, red where the red zone starts; num and at size and place the figures. */
-interface Dial { x: number; y: number; r: number; a0: number; a1: number; max: number; major: number; minor?: number; every?: number; div?: number; red?: number; ink: string; fill?: string; ring?: string; unit?: string; num?: number; at?: number }
-function dial(g: G, W: number, H: number, d: Dial) {
+export interface Dial { x: number; y: number; r: number; a0: number; a1: number; max: number; major: number; minor?: number; every?: number; div?: number; red?: number; ink: string; fill?: string; ring?: string; unit?: string; num?: number; at?: number }
+export function dial(g: G, W: number, H: number, d: Dial) {
   const cx = W * d.x, cy = H * d.y, r = H * d.r, A = (v: number) => d.a0 + ((d.a1 - d.a0) * v) / d.max, step = d.minor ?? d.major, at = d.at ?? 0.66;
   if (d.fill) dot(g, cx, cy, r * 1.05, d.fill); if (d.ring) arc(g, cx, cy, r, d.a0, d.a1, d.ring, r * 0.035); if (d.red !== undefined) arc(g, cx, cy, r * 0.96, A(d.red), d.a1, '#e0261c', r * 0.07);
   for (let i = 0; i * step <= d.max + 1e-6; i++) {
@@ -76,8 +76,8 @@ function dial(g: G, W: number, H: number, d: Dial) {
   }
   if (d.unit) { g.globalAlpha = 0.6; T(g, d.unit, cx, cy + r * 0.4, r * 0.12, d.ink); g.globalAlpha = 1; }
 }
-const pin = (name: Needle['name'], d: Dial, colour: string, from = 0, len = 0.9): Needle => ({ name, x: d.x, y: d.y, r: d.r * len, a0: d.a0, a1: d.a1, max: d.max, colour, from });
-const FACE = '#08090a';
+export const pin = (name: Needle['name'], d: Dial, colour: string, from = 0, len = 0.9): Needle => ({ name, x: d.x, y: d.y, r: d.r * len, a0: d.a0, a1: d.a1, max: d.max, colour, from });
+export const FACE = '#08090a';
 
 /** Mazda: black faces, fine white figures and white needles. Revs on the left, speed in the middle, temperature and fuel sharing the right. */
 const mazda = (top: number, red: number): Make => (_, at) => {
@@ -250,7 +250,7 @@ export const CLUSTER: Record<string, Make> = {
   arteon: vw, saga,
 };
 
-const PALETTE = ['#7a4fd6', '#2f9a5a', '#2f6fd6', '#d6622f', '#d6a52f', '#2fa8c6', '#c63f6f'];
+export const PALETTE = ['#7a4fd6', '#2f9a5a', '#2f6fd6', '#d6622f', '#d6a52f', '#2fa8c6', '#c63f6f'];
 /** Honda: a grid of tiles, a row of shortcuts along the bottom, and a strip of keys down the driver's side. look: the Type R's striped tiles, the Civic's plain ones, or the City's small squares over a red line. */
 const hondaTiles = (look: 'r' | 'civic' | 'city'): Draw => (g, W, H) => {
   g.fillStyle = '#060708'; g.fillRect(0, 0, W, H); T(g, '11:51', W * 0.05, H * 0.09, H * 0.085, '#fff', 'left'); T(g, look === 'city' ? 'All Source' : 'Audio  |  No Title', W * 0.45, H * 0.09, H * 0.05, '#c9ced2');

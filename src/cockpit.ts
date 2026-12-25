@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CarSpec } from './cars';
 import { flagship } from './flagship';
+import { drawnParts } from './looks';
 import { CENTRE, CLUSTER, Draw, Face, numerals } from './screens';
 
 /** What the driver sees in front of them, car by car. Sizes are real: screens in inches, the rest in metres. */
@@ -67,7 +68,10 @@ export const COCKPITS: Record<string, Partial<Cockpit>> = {
   // Saga Premium MC3, from photographs (carbase.my gallery, 2025): a 7-inch instrument screen and a 9-inch touchscreen under one sheet of glass, four pill-shaped vents with bright rims (the middle pair side by side under the screen),
   // a patterned strip across the dash, the heating's buttons between two knobs, a flat-bottomed wheel, a selector on a boot in a low console, a hand brake, and grey fabric seats with paler centres.
   saga: { brake: true, wheel: { spokes: 3, flat: true, trim: SILVER }, cluster: 'joined', glow: '#bfe0ff', clusterInch: 7, screen: { kind: 'tablet', inch: 9 }, dash: { colour: '#17181b', band: '#2b2d31', line: [[-0.3, 0.02], [-0.08, 0], [0, 0.03], [0.01, 0.07], [0.01, 0.13], [0.025, 0.145], [0.02, 0.24], [-0.06, 0.3]] }, vents: 'pill', ventRing: SILVER, climate: 'buttons', shift: 'lever', console: 'low', seats: '#232427', inserts: '#55585e', stack: { w: 0.22, line: [[-0.3, 0.14], [0.02, 0.15], [0.04, 0.3], [0.09, 0.54]] } },
+  ...drawnParts('cockpit'),
 };
+/** The displays of every car, those with a file of their own in src/looks included. */
+export const CLUSTERS = { ...CLUSTER, ...drawnParts('cluster') }, CENTRES = { ...CENTRE, ...drawnParts('centre') };
 /** Variants that share a cabin share a cockpit: the Mazda 3's two engines, and the plug-in T2. */
 export const cockpitKey = (id: string) => id.replace(/^mazda3-\d+-/, 'mazda3-').replace('jetour-t2-phev', 'jetour-t2');
 const whose = new WeakMap<Cockpit, string>();
@@ -91,7 +95,7 @@ const lit = (w: number, h: number, draw: Draw) => new THREE.Mesh(new THREE.Plane
 // Round instruments: where each sits across the panel and how big it is. What each reads is the car's own (src/screens.ts).
 const dialsAt = (n = 2) => (n === 1 ? [0.5] : n === 3 ? [0.2, 0.5, 0.8] : [0.24, 0.76]), dialR = (n: number, x: number) => (n === 1 ? 0.46 : n === 3 && x !== 0.5 ? 0.32 : 0.4);
 /** A lit display with whatever moves on it: needles named 'speedo' and 'tacho', the speed in figures named 'kmh' and the cover of a rev bar named 'revs'. carModel moves them. */
-function show(w: number, h: number, f: Face) {
+export function show(w: number, h: number, f: Face) {
   const m = lit(w, h, f.draw), flat = (color: string, more = {}) => new THREE.MeshBasicMaterial({ color, toneMapped: false, ...more }), deg = Math.PI / 180;
   for (const n of f.needles ?? []) { const L = n.r * h, g = new THREE.Group(); g.name = n.name; g.userData = { from: (n.a0 + 90) * deg, to: (n.a1 + 90) * deg, max: n.max }; g.position.set(-0.002, (0.5 - n.y) * h, (n.x - 0.5) * w); g.rotation.x = g.userData.from; g.add(new THREE.Mesh(new THREE.BoxGeometry(0.002, L * (1 - n.from), Math.min(0.003, Math.max(0.0016, L * 0.07))).translate(0, (L * (1 + n.from)) / 2, 0), flat(n.colour))); if (!n.from) g.add(new THREE.Mesh(new THREE.CylinderGeometry(L * 0.13, L * 0.13, 0.003, 16).rotateZ(Math.PI / 2), flat('#15171a'))); m.add(g); }
   if (f.kmh) { const dh = f.kmh.h * h, g = new THREE.Group(), ink = flat('#ffffff', { map: canvas(640, 96, numerals(f.kmh.colour)), alphaTest: 0.4 }); g.name = 'kmh'; g.userData.pitch = dh * 0.62; g.position.set(-0.0015, (0.5 - f.kmh.y) * h, (f.kmh.x - 0.5) * w); for (let i = 0; i < 3; i++) g.add(new THREE.Mesh(new THREE.PlaneGeometry(dh * 0.667, dh).rotateY(-Math.PI / 2), ink)); readout(g, 0); m.add(g); }
@@ -103,8 +107,8 @@ export function readout(o: THREE.Object3D, v: number) {
   const s = String(v); o.children.forEach((c, i) => { c.visible = i < s.length; if (!c.visible) return; const uv = (c as THREE.Mesh).geometry.attributes.uv; for (let j = 0; j < 4; j++) uv.setX(j, (+s[i] + (j & 1)) / 10); uv.needsUpdate = true; c.position.z = (i - (s.length - 1) / 2) * o.userData.pitch; });
 }
 /** The instruments and the centre screen, each drawn in the car's own style (src/screens.ts). */
-const gauges = (w: number, h: number, k: Cockpit) => { const n = k.dials ?? 2; return show(w, h, CLUSTER[whose.get(k)!](k.glow, dialsAt(n).map((x) => ({ x, r: dialR(n, x) })), w / h)); };
-const screen = (w: number, h: number, k: Cockpit) => show(w, h, CENTRE[whose.get(k)!]);
+const gauges = (w: number, h: number, k: Cockpit) => { const n = k.dials ?? 2; return show(w, h, CLUSTERS[whose.get(k)!](k.glow, dialsAt(n).map((x) => ({ x, r: dialR(n, x) })), w / h)); };
+const screen = (w: number, h: number, k: Cockpit) => show(w, h, CENTRES[whose.get(k)!]);
 let comb: THREE.Texture | undefined;
 /** Honeycomb for a mesh strip of vents. */
 function honeycomb() {
@@ -112,7 +116,7 @@ function honeycomb() {
   return comb;
 }
 /** The maker's initial for the wheel's badge: a plain letter, or BMW's quartered roundel. */
-const initial = (id: string) => (/^(s70|x50|x70|ativa|saga)/.test(id) ? 'P' : /^(civic|city|hrv)/.test(id) ? 'H' : /^(mazda|cx|mx)/.test(id) ? 'M' : /^almera/.test(id) ? 'N' : /^bmw/.test(id) ? '' : /^jetour/.test(id) ? 'J' : /^arteon/.test(id) ? 'V' : 'T');
+const initial = (id: string) => (/^(s70|x50|x70|ativa|saga|myvi)/.test(id) ? 'P' : /^(civic|city|hrv)/.test(id) ? 'H' : /^(mazda|cx|mx)/.test(id) ? 'M' : /^almera/.test(id) ? 'N' : /^bmw/.test(id) ? '' : /^jetour/.test(id) ? 'J' : /^arteon/.test(id) ? 'V' : 'T');
 const emblem = (id: string, colour?: string): Draw => (g, W) => {
   const c = W / 2; g.fillStyle = '#0c0d0e'; g.fillRect(0, 0, W, W); g.fillStyle = initial(id) ? colour ?? '#c9ced2' : '#0c0d0e'; g.beginPath(); g.arc(c, c, c * 0.92, 0, 7); g.fill();
   if (!initial(id)) { for (let q = 0; q < 4; q++) { g.fillStyle = q % 2 ? '#f2f4f5' : '#2a6fd6'; g.beginPath(); g.moveTo(c, c); g.arc(c, c, c * 0.62, (q * Math.PI) / 2, ((q + 1) * Math.PI) / 2); g.fill(); } g.strokeStyle = '#c9ced2'; g.lineWidth = W * 0.04; g.beginPath(); g.arc(c, c, c * 0.9, 0, 7); g.stroke(); return; }

@@ -33,12 +33,13 @@ h1 { font-size: clamp(64px, 13vw, 168px); line-height: .84; letter-spacing: -.02
 .keys { font-size: 16px; } .credit { font-size: 13px; opacity: .8; }
 @media (pointer: coarse) {
   .keys { display: none; } #map { height: 110px; width: 62px; }
-  #dials { right: auto; left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom)); gap: 6px; } #dials svg { width: clamp(96px, 15vw, 132px); }
+  /* One dial above each pair of pads, so the road and the car between them stay clear; sized to fit under the buttons at the top. An upright phone puts them side by side in the middle. */
+  #dials { left: max(20px, env(safe-area-inset-left)); right: max(20px, env(safe-area-inset-right)); padding: 0 20px; justify-content: space-between; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 84px); gap: 6px; } #dials svg { width: clamp(84px, 100dvh - 269px, 132px); }
   #pads { position: absolute; inset: auto 20px max(20px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; } #pads div { display: flex; gap: 12px; }
   #pads button { pointer-events: auto; width: 76px; height: 76px; border-radius: 16px; background: rgb(8 26 30 / .45); font-weight: 600; font-size: 17px; } #pads button.on { background: var(--blue); }
   [data-state=title] #pads, [data-state=end] #pads, [data-state=loading] #pads { display: none; }
 }
-@media (max-width: 560px) { .sign { font-size: 19px; gap: 14px; padding: 7px 13px 8px; } #trip { flex-direction: column; gap: 2px; font-size: 14px; } #dials { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 84px); } #dials svg { width: 34vw; } #map { top: 20px; height: 84px; } #pads button { width: 68px; height: 68px; } .starts, .starts button { width: 100%; } #lede { font-size: 18px; } }
+@media (max-width: 560px) { .sign { font-size: 19px; gap: 14px; padding: 7px 13px 8px; } #trip { flex-direction: column; gap: 2px; font-size: 14px; } #dials { justify-content: center; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 84px); } #dials svg { width: 34vw; } #map { top: 20px; height: 84px; } #pads button { width: 68px; height: 68px; } .starts, .starts button { width: 100%; } #lede { font-size: 18px; } }
 @media (max-height: 460px) { h1 { font-size: 60px; } #title, #end { gap: 7px; } .starts { margin: 2px 0; } #lede { font-size: 17px; } }
 #picker { width: min(500px, 100%); display: grid; gap: 12px; }
 .pick { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 14px; }
@@ -103,10 +104,10 @@ h1 { font-size: clamp(64px, 13vw, 168px); line-height: .84; letter-spacing: -.02
 }
 @media (pointer: coarse) { #pads { left: max(20px, env(safe-area-inset-left)); right: max(20px, env(safe-area-inset-right)); } } /* clear of the notch when the phone is on its side */
 @media (max-height: 900px) and (min-width: 561px) and (min-height: 501px) { #lede { display: none; } .starts button { min-width: 220px; } } /* short desktop windows: the four starts stay on one row */
-/* Which car this is, bottom middle. On phones the dials are there, so it sits just above them. */
+/* Which car this is, bottom middle. On an upright phone the dials are there, so it sits just above them. */
 #driving { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); white-space: nowrap; font-size: 16px; font-weight: 500; }
 /* ponytail: a narrow desktop window has the dials reaching the middle, so the label moves to the left corner above the version; a mouse window under about 450px still overlaps */
 @media (pointer: fine) and (max-width: 900px) { #driving { left: 22px; transform: none; bottom: 22px; } }
-@media (pointer: coarse) { #driving { bottom: calc(max(14px, env(safe-area-inset-bottom)) + clamp(96px, 15vw, 132px) + 4px); font-size: 14px; } }
+@media (pointer: coarse) { #driving { font-size: 14px; } }
 @media (pointer: coarse) and (max-width: 560px) { #driving { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 84px + 34vw + 4px); } }
 #ver { position: fixed; left: 6px; bottom: max(2px, env(safe-area-inset-bottom)); z-index: 60; font-size: 11px; opacity: .45; color: #fff; pointer-events: none; }
