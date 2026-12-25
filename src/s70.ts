@@ -106,6 +106,6 @@ function paint(k: Sheet) {
 /** The four fins of the diffuser stand proud of the bumper. */
 const fins = () => { const m = new THREE.MeshPhysicalMaterial({ color: '#0b0c0d', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 }); return { parts: [-0.417, -0.225, 0.225, 0.417].map((z) => { const f = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.02), m); f.position.set(-2.366, 0.312, z); return f; }), glow: [] }; };
 export const S70: Design = {
-  key: 's70', rows, tail: 17, tailX: -2.415, noseX: 2.2, arch: 0.368, rim: 'star', trim: 'paint', pipes: 0, mirror: [0.73, 1.035, 0.925], fin: [0, 0.456, 0], paint, parts: fins,
+  key: 's70', rows, tail: 17, tailX: -2.415, noseX: 2.2, arch: 0.368, rim: 'protonVee', trim: 'paint', pipes: 0, mirror: [0.73, 1.035, 0.925], fin: [0, 0.456, 0], paint, parts: fins,
   handles: [{ x: 0.02, y: 0.835, z: 0.88 }, { x: -1.02, y: 0.868, z: 0.885 }],
 };

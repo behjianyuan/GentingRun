@@ -16,7 +16,7 @@ All 33 are on the menu's All cars button.
 
 - Proton S70, 1.5T i-GT
 - Honda Civic, 1.5L T RS
-- Honda Civic, 2.0L e:HEV
+- Honda Civic, 2.0L e:HEV RS
 - Mazda 3, 1.5L Sedan
 - Mazda 3, 1.5L Hatchback
 - Mazda 3, 2.0L Sedan
