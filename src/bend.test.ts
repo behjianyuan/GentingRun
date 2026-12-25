@@ -27,3 +27,12 @@ test('lifting off and swerving at motorway speed does not throw the car sideways
     expect(worst, `${id} gas ${gas}`).toBeLessThan(6);
   }
 });
+
+test('a held steering key still turns the car quickly at speed', () => {
+  const flat = new Path(Array.from({ length: 900 }, (_, i) => [i * 4, 0, 0]).flat(), 4);
+  for (const [kmh, least] of [[50, 28], [90, 20], [120, 17]]) { // degrees of heading in the first second; the stability fix once cut 120 km/h to 10
+    const c = new Car(flat, CARS.find((q) => q.id === 'mazda3-20-sedan')!); c.place(1800, 0); c.vx = kmh / 3.6; const p0 = c.psi; let key = 0;
+    for (let t = 0; t < 1 && c.impact < 0.3; t += 1 / 60) { key += clamp(1 - key, -6.5 / 60, 6.5 / 60); c.update(1 / 60, { throttle: 0.3, brake: 0, steer: key }); }
+    expect(Math.abs(c.psi - p0) * 57.3, `${kmh} km/h`).toBeGreaterThan(least);
+  }
+});

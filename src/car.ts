@@ -17,7 +17,7 @@ const PEDAL = 0.55;
 /** Full lock follows from the published turning radius, measured at the outer front wheel. */
 const fullLock = (c: CarSpec) => Math.atan(c.wb / (Math.sqrt(c.turn ** 2 - c.wb ** 2) - c.track[0] / 2));
 /** The most the keys can steer: all of it when slow, at speed only what the tyres can use, so a held key corners at the grip limit instead of far past it. */
-const maxLock = (c: CarSpec, v: number) => Math.min(fullLock(c), Math.atan((c.wb * chassisOf(c).mu * G * 1.05) / Math.max(1, v * v)) + 0.05 * clamp((30 - v) / 12, 0, 1));
+const maxLock = (c: CarSpec, v: number) => Math.min(fullLock(c), Math.atan((c.wb * chassisOf(c).mu * G * 1.05) / Math.max(1, v * v)) + 0.035); // the 0.035 is the slip the front tyres need to reach their grip: without it the car cannot use its tyres at speed
 
 /** Dynamic bicycle model: tyre slip, weight transfer, hill gravity and an automatic gearbox. */
 export class Car {
@@ -114,7 +114,7 @@ export class Car {
 
     // Steering: road wheels move at a finite rate and full lock is only available slowly.
     const v = Math.abs(this.vx), lock = maxLock(this.spec, v);
-    const swing = Math.min(rack, lock / 0.3); // at speed the wheel takes a third of a second to wind on, as a driver's hands do, not an instant
+    const swing = Math.min(rack, lock / 0.2); // at speed the wheel takes a fifth of a second to wind on, as quick hands do, not an instant
     this.steer += clamp(c.steer * lock - this.steer, -swing * dt, swing * dt);
 
     const ratio = this.gearbox(dt, th, br), cosG = 1 / Math.hypot(1, this.grade), sinG = this.grade * cosG;
