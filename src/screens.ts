@@ -221,11 +221,23 @@ const supra: Make = (glow) => {
   } };
 };
 /** The instruments of every cockpit that has any, by cockpit key. */
+/** Volkswagen Arteon, Digital Cockpit Pro: revs on the left and speed on the right as fine white scales in thin blue rings, each with a readout in its middle, and the speed in figures over the car between them. */
+const vw: Make = (glow, at) => {
+  const rev: Dial = { x: at[0].x, y: 0.53, r: at[0].r, a0: 135, a1: 405, max: 8000, major: 1000, minor: 500, div: 1000, red: 6500, ink: INK, ring: glow, num: 0.17, at: 0.7 }, spd: Dial = { x: at[1].x, y: 0.53, r: at[1].r, a0: 135, a1: 405, max: 280, major: 20, minor: 10, every: 2, ink: INK, ring: glow, num: 0.13, at: 0.7 };
+  return { needles: [pin('tacho', rev, '#f2f6fa', 0.52), pin('speedo', spd, '#f2f6fa', 0.52)], kmh: { x: 0.5, y: 0.27, h: 0.2, colour: INK }, draw: (g, W, H) => {
+    shade(g, W, H, '#04060a', '#0a1626'); halo(g, W * 0.5, H * 0.75, H * 0.6, 'rgba(60,130,220,.2)');
+    for (const d of [rev, spd]) { const x = W * d.x, y = H * d.y, r = H * d.r; dial(g, W, H, d); dot(g, x, y, r * 0.5, '#0a1018'); arc(g, x, y, r * 0.5, 0, 360, glow, 2); }
+    T(g, 'D', W * rev.x, H * 0.5, H * 0.2, '#fff', 'center', 600); T(g, '1/min x 1000', W * rev.x, H * 0.65, H * 0.035, '#aeb9c6'); T(g, '520 km', W * spd.x, H * 0.48, H * 0.065, INK); T(g, '8.1 l/100 km', W * spd.x, H * 0.59, H * 0.045, '#aeb9c6');
+    T(g, 'km/h', W * 0.5, H * 0.42, H * 0.05, '#aeb9c6'); plan(g, W * 0.5, H * 0.67, H * 0.3, '#cfd3d6'); for (const s of [-1, 1]) line(g, [W * 0.5 + s * H * 0.14, H * 0.5, W * 0.5 + s * H * 0.2, H * 0.84], glow, 2);
+    T(g, '13:40', W * 0.44, H * 0.94, H * 0.05, INK); T(g, '24.5 °C', W * 0.56, H * 0.94, H * 0.05, INK);
+  } };
+};
 export const CLUSTER: Record<string, Make> = {
   s70, 'mazda3-sedan': mazda(260, 6500), 'mazda3-hatch': mazda(260, 6500), cx5: mazda(240, 6300), cx3, mx5,
   'civic-rs': honda({ accent: RED, top: 240, needle: '#ff5a4a', screen: [true, true] }), 'civic-ehev': honda({ accent: '#3d8bff', top: 240, power: true, needle: '#cfe6ff', screen: [true, true] }), 'civic-type-r': typeR,
   city: honda({ accent: RED, top: 220, needle: '#ff6a2a', screen: [false, false] }), hrv: honda({ accent: '#8fb4d9', top: 220, power: true, needle: '#ff6a2a', screen: [true, false] }),
   vios, almera, ativa, x70, x50, bmw330i: bmw, 'jetour-t1': jetourT1, 'jetour-t2': jetourT2, 'gr-yaris': yaris, supra,
+  arteon: vw,
 };
 
 const PALETTE = ['#7a4fd6', '#2f9a5a', '#2f6fd6', '#d6622f', '#d6a52f', '#2fa8c6', '#c63f6f'];
@@ -343,9 +355,18 @@ const twoTiles: Draw = (g, W, H) => {
   for (let i = 0; i < 2; i++) { const x = tall ? W * 0.06 : W * (0.05 + i * 0.46), y = tall ? H * (0.12 + i * 0.43) : H * 0.18, w = tall ? W * 0.88 : W * 0.43, h = tall ? H * 0.4 : H * 0.7; rr(g, x, y, w, h, u * 0.02, '#1c1e21'); halo(g, x + w / 2, y + h * 0.7, Math.min(w, h) * 0.6, 'rgba(200,205,210,.35)'); T(g, i ? 'Apps' : 'Phone', x + w / 2, y + h * 0.14, u * 0.06, '#fff'); side(g, x + w / 2, y + h * 0.78, w * 0.7, i ? RED : '#d9dde0', 0.4); }
 };
 /** The centre screen of every cockpit that has one, by cockpit key. */
+/** Volkswagen's home screen: a column of shortcuts down the driver's side, the map in one large tile, and the radio and the car in two smaller ones. */
+const vwHome: Draw = (g, W, H) => {
+  shade(g, W, H, '#0b1a2c', '#05080d'); T(g, '13:40', W * 0.5, H * 0.07, H * 0.055, '#fff'); T(g, '24.5 °C', W * 0.86, H * 0.07, H * 0.045, '#c9d6e6', 'right'); glyph(g, 'user', W * 0.16, H * 0.07, H * 0.05, '#c9d6e6');
+  rr(g, W * 0.9, 0, W * 0.1, H, 0, '#0a121c'); ['home', 'nav', 'note', 'phone', 'gear'].forEach((k, i) => glyph(g, k, W * 0.95, H * (0.14 + i * 0.18), H * 0.06, i ? '#c9d6e6' : '#6fb6ff'));
+  rr(g, W * 0.03, H * 0.15, W * 0.46, H * 0.74, H * 0.025, '#12283f', '#2f5f96', 2); for (const [a, b, c, d] of [[0.05, 0.75, 0.47, 0.35], [0.14, 0.2, 0.36, 0.86], [0.05, 0.45, 0.3, 0.3], [0.26, 0.6, 0.47, 0.72]]) line(g, [W * a, H * b, W * c, H * d], '#2a4a70', H * 0.02); glyph(g, 'nav', W * 0.26, H * 0.54, H * 0.1, '#6fb6ff'); T(g, 'Navigation', W * 0.055, H * 0.21, H * 0.045, '#fff', 'left');
+  rr(g, W * 0.51, H * 0.15, W * 0.37, H * 0.35, H * 0.025, '#17324f'); T(g, 'Radio', W * 0.535, H * 0.21, H * 0.045, '#fff', 'left'); glyph(g, 'radio', W * 0.58, H * 0.36, H * 0.1, '#6fb6ff'); T(g, '95.8 MHz', W * 0.74, H * 0.36, H * 0.065, '#fff');
+  rr(g, W * 0.51, H * 0.54, W * 0.37, H * 0.35, H * 0.025, '#17324f'); T(g, 'Vehicle', W * 0.535, H * 0.6, H * 0.045, '#fff', 'left'); side(g, W * 0.695, H * 0.76, H * 0.36, '#cfd8e2', 0.15);
+  for (let i = 0; i < 3; i++) dot(g, W * (0.43 + i * 0.03), H * 0.95, H * 0.012, i ? '#3a4a60' : '#fff');
+};
 export const CENTRE: Record<string, Face> = {
   s70: { draw: appGrid }, 'mazda3-sedan': { draw: mazdaList }, 'mazda3-hatch': { draw: mazdaList }, mx5: { draw: mazdaList }, cx3: { draw: mazdaWheel }, cx5: { draw: mazdaWheel },
   'civic-rs': { draw: hondaTiles('civic') }, 'civic-ehev': { draw: hondaTiles('civic') }, 'civic-type-r': { draw: hondaTiles('r') }, city: { draw: hondaTiles('city') }, hrv: { draw: hondaClock },
   vios: { draw: toyotaDial }, almera: { draw: nissan }, ativa: { draw: menu }, x70: { draw: cards }, x50: { draw: wave }, bmw330i: { draw: bmwMenu }, 'tesla-3': tesla(false), 'tesla-y': tesla(true),
-  'jetour-t1': { draw: jetour(true) }, 'jetour-t2': { draw: jetour(false) }, 'gr-yaris': { draw: twoTiles }, supra: { draw: supraTiles },
+  'jetour-t1': { draw: jetour(true) }, 'jetour-t2': { draw: jetour(false) }, 'gr-yaris': { draw: twoTiles }, supra: { draw: supraTiles }, arteon: { draw: vwHome },
 };

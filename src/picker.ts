@@ -1,7 +1,7 @@
 import { CarSpec } from './cars';
 
 export const KINDS = ['Sedans and hatchbacks', 'SUVs', 'Sports cars', 'Electric'];
-const SPORT = /^(mx5|supra|gr-yaris|civic-type-r|bmw330i)$/;
+const SPORT = /^(mx5|supra|gr-yaris|civic-type-r|bmw330i|arteon)$/;
 /** Which group a car is listed under: an index into KINDS. */
 export const kindOf = (c: CarSpec) => (c.box === 'ev' && !c.hybrid ? 3 : SPORT.test(c.id) ? 2 : c.h > 1.55 ? 1 : 0);
 

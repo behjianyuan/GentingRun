@@ -34,6 +34,17 @@ describe.each(CARS)('$name $variant', (spec) => {
     expect(h.kmh).toBeLessThan(c.kmh); expect(h.kmh).toBeGreaterThan(60);
   });
 });
+it('each kind of engine pulls away in its own way', () => {
+  /** Seconds to 30, 60 and 100 km/h from rest, and the pull in g around 0.3 s and 1.3 s. */
+  const go = (id: string) => { const c = new Car(line(0), CARS.find((q) => q.id === id)!), v: number[] = [0]; c.place(4, 0); while (c.kmh < 100) { c.update(1 / 60, flatOut); v.push(c.vx); } const to = (k: number) => v.findIndex((q) => q * 3.6 >= k) / 60, g = (t: number) => (v[t * 60 + 6] - v[t * 60 - 6]) / 0.2 / 9.81; return { t30: to(30), late: 1 - to(60) / to(100), soft: g(0.3), hard: g(1.3) }; };
+  // A hybrid's motor beats a petrol car of much the same 0-100 to 30 km/h, at full pull from the first moment.
+  for (const [h, p] of [['civic-ehev', 'civic-rs'], ['hrv', 'mazda3-20-sedan'], ['jetour-t2-phev', 'jetour-t2']]) { const a = go(h), b = go(p); expect(a.t30, h).toBeLessThan(b.t30 * 0.88); expect(a.soft, h).toBeGreaterThan(b.soft * 1.6); expect(a.soft, h).toBeGreaterThan(a.hard * 0.95); }
+  for (const [h, p] of [['civic-ehev', 'civic-rs'], ['hrv', 'mazda3-20-sedan']]) expect(go(h).late, h).toBeGreaterThan(go(p).late); // and then tapers, so more of the run is spent above 60
+  // A turbo is soft, then surges, the big ones hardest; an unblown engine builds gently; a battery car is all there at once.
+  for (const c of CARS.filter((q) => q.turbo)) { const a = go(c.id); expect(a.soft, c.id).toBeLessThan(a.hard * 0.72); }
+  const surge = (id: string) => { const a = go(id); return a.hard - a.soft; }; for (const big of ['civic-type-r', 'gr-yaris', 'supra', 'bmw330i', 'arteon']) for (const small of ['almera', 'ativa', 'city', 'vios']) expect(surge(big), `${big} ${small}`).toBeGreaterThan(surge(small) * 1.5);
+  const e = go('tesla-3'); expect(e.soft).toBeGreaterThan(0.9); expect(e.soft).toBeGreaterThan(e.hard * 0.97);
+});
 describe('toll', () => {
   it('makes the driver stop, takes payment, opens, and lets the car through', () => {
     const c = new Car(up), g = new TollGate(data.toll * data.step); c.place(g.s - 300); g.reset(c.s); let t = 0, stopped = false, hit = 0;

@@ -39,7 +39,7 @@ export class Car {
   private shift = 0; private sinceShift = 9;
   /** What the gearbox believes the driver wants: it follows the pedal up at once but lets go slowly, so a lift for a bend does not send the revs down and back up again. */
   private demand = 0;
-  /** Turbo boost, 0 to 1, and a hybrid's battery charge, 0 to 1. */
+  /** Turbo boost (on an unblown engine, how far it has answered the pedal), 0 to 1, and a hybrid's battery charge, 0 to 1. */
   private boost = 0; soc = 0.7;
   /** True while the gearbox is between gears and the engine is not pulling. */
   get shifting() { return this.shift > 0; }
@@ -82,7 +82,9 @@ export class Car {
     th = this.demand = Math.abs(this.vx) < 2 ? pedal : Math.max(pedal, this.demand - dt * fall);
     if (this.reverse) { this.gear = 1; this.rpm += (clamp(wheel * 13, IDLE, 3500) - this.rpm) * Math.min(1, dt * 8); return 13; }
     if (c.box === 'ev') { // motor drives the wheels directly; the engine note follows demand
-      this.gear = 1; const want = pedal < 0.05 && th < 0.3 ? IDLE : 1300 + th * 2700 + Math.abs(this.vx) * 32; this.rpm += (Math.min(want, c.redline) - this.rpm) * Math.min(1, dt * 2.2); return c.final;
+      // A hybrid's engine ticks over quietly while the motor does the work, then rises as it joins in; with a flat battery it must run hard from the start.
+      const h = c.hybrid, on = h ? Math.max(clamp((this.kmh / h.join - 0.35) / 0.65, 0, 1), 1 - this.soc / 0.12) : 1;
+      this.gear = 1; const want = pedal < 0.05 && th < 0.3 ? IDLE : h ? 1100 + th * (300 + on * 2900) + on * Math.abs(this.vx) * 28 : 1300 + th * 2700 + Math.abs(this.vx) * 32; this.rpm += (Math.min(want, c.redline) - this.rpm) * Math.min(1, dt * 2.2); return c.final;
     }
     if (c.box === 'cvt') { // hold the engine where it makes the power being asked for
       this.gear = 1; const want = 1250 + th ** 1.3 * (c.hpRpm - 1250) * clamp(0.72 + Math.abs(this.vx) / 70, 0, 1);
@@ -127,11 +129,17 @@ export class Car {
 
     // Below the converter's coupling speed the engine sits higher in its rev range than the wheels alone would allow.
     const engine = this.spec.box === 'ev' ? v / this.rw * 9.549 * ratio : Math.max(this.rpm, 1500);
-    // Off boost a turbo engine gives about half its torque; a hybrid with a flat battery has only what its engine can generate.
-    const { turbo, hybrid } = this.spec; let puff = 1, hp = this.spec.hp;
-    if (turbo) { this.boost += (th - this.boost) * Math.min(1, dt / (turbo * (this.rpm < this.spec.nmFrom + 400 ? 1.7 : 1))); puff = 0.5 + 0.5 * Math.min(1, this.boost / Math.max(th, 0.05)); }
-    if (hybrid) hp = hybrid.engine + (hp - hybrid.engine) * Math.min(1, this.soc / 0.12);
-    let drive = this.shift > 0 || (this.manual && this.geared && !this.reverse && this.rpm >= this.spec.redline) ? 0 : (th * puff * torque(this.spec, engine, hp) * ratio * eff) / this.rw;
+    // An engine cannot give its full torque the instant the pedal goes down. Without boost a turbo has only what its size would make unblown, about 75 Nm a litre,
+    // so a small engine tuned hard has the deepest hole and the biggest surge; boost builds slowly at first, then all at once. An unblown engine only has to fill its lungs.
+    const { turbo, hybrid } = this.spec; let puff = 1, gain = eff, hp = this.spec.hp;
+    if (this.spec.box !== 'ev') {
+      this.boost += (th - this.boost) * Math.min(1, dt / ((turbo ?? 0.2) * (this.rpm < this.spec.nmFrom + 400 ? 1.7 : 1)));
+      const off = turbo ? Math.min(0.7, (75 * parseFloat(this.spec.engine)) / this.spec.nm) : 0.7; puff = off + (1 - off) * Math.min(1, this.boost / Math.max(th, 0.05)) ** 2;
+      if (this.geared && !this.reverse) puff *= 0.6 + 0.4 * Math.min(1, v / 3); // the clutch or converter slips until the car is rolling, and some of the torque goes into spinning the engine up
+    }
+    // A hybrid pulls away on its motor, full torque from rest, until the motor meets its power limit. From half the join speed the battery's help fades and the engine carries the car. A flat battery leaves the engine alone.
+    if (hybrid) { gain = 0.95; hp = Math.min(hybrid.motor, (hybrid.engine * eff + hybrid.battery * Math.min(1, this.soc / 0.12) * (1 - 0.5 * clamp((v * 3.6) / hybrid.join * 2 - 1, 0, 1))) / gain); }
+    let drive = this.shift > 0 || (this.manual && this.geared && !this.reverse && this.rpm >= this.spec.redline) ? 0 : (th * puff * torque(this.spec, engine, hp) * ratio * gain) / this.rw;
     drive *= clamp((this.vmax - this.vx) * 1.2, 0, 1);
     if (th < 0.05 && v > 2) drive -= Math.min((0.006 * this.rpm * Math.min(ratio, 14)) / this.rw, 0.22 * W); // engine braking, never more than the fifth of a g a real engine manages: unbounded, a low gear at speed threw the car sideways
     if (this.reverse) drive = -drive;
@@ -143,10 +151,12 @@ export class Car {
       this.soc = clamp(this.soc + ((spare + Math.min(45, (bf * 0.6 * v) / 1000)) * dt) / hybrid.kJ, 0, 1);
     }
     // Traction control on the driven wheels: it holds back power by as much grip as the bend is using.
+    // Running straight a tyre pulls harder than it corners, so the launch gets a little more; that is gone at the first hint of a bend.
+    const pull = 0.92 * spare + 0.13 * clamp(1 - Math.abs(this.ay) / 0.8 - Math.abs(this.steer) * 20, 0, 1);
     const share = awd ? 0.45 : rwd ? 0 : 1; // part of the drive that goes to the front wheels
     // Brake force follows the load on each axle, as electronic brake distribution does: a fixed split overworks the unloaded rear tyres and spins the car when you brake in a bend.
     const nose = Fzf / (Fzf + Fzr);
-    const Fxf = clamp(drive * share - dir * bf * nose, -Fzf * MU * 0.97, Fzf * MU * 0.92 * spare), Fxr = clamp(drive * (1 - share) - dir * bf * (1 - nose), -Fzr * MU * 0.8, Fzr * MU * (rwd || awd ? 0.92 * spare : 0.8));
+    const Fxf = clamp(drive * share - dir * bf * nose, -Fzf * MU * 0.97, Fzf * MU * pull), Fxr = clamp(drive * (1 - share) - dir * bf * (1 - nose), -Fzr * MU * 0.8, Fzr * MU * (rwd || awd ? pull : 0.8));
 
     let Fyf = 0, Fyr = 0, af = 0, ar = 0;
     if (v > 0.5) {

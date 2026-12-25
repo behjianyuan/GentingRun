@@ -79,9 +79,11 @@ async function boot() {
   const ask = $<HTMLDialogElement>('ask'), sure = (q: string, yes: string, then: () => void) => { text('askq', q); text('askyes', yes); $('askyes').onclick = () => { ask.close(); then(); }; ask.showModal(); $('askno').focus(); };
   $('askno').onclick = () => ask.close(); ask.onclick = (e) => { if (e.target === ask) ask.close(); };
   const press = (id: string, act: () => void) => { $(id).onclick = () => { $(id).blur(); act(); }; }; // blurred, so Space or Enter while driving cannot press it again
-  press('restart', () => sure('Restart this drive?', 'Yes, restart', () => begin(startS, startDir, startPath))); press('fresh', () => sure('Start a new drive?', 'Yes, new drive', title)); press('swap', () => showAll(pick));
+  press('restart', () => sure('Restart this drive?', 'Yes, restart', () => begin(startS, startDir, startPath))); press('fresh', () => sure('Start a new drive?', 'Yes, new drive', title)); press('swap', () => showAll(pick)); press('seat', () => sit(!inside));
+  /** Moves the view into the driver's seat or back out. The button always names where pressing it goes. */
+  let inside = false; const sit = (on: boolean) => { inside = on; snap = true; text('seat', on ? 'Outside' : 'Cockpit'); };
   const held = () => ask.open || (all.open && state === 'drive');
-  input.onKey = (k) => { if (held()) return; if (k === 'KeyT') setDaytime(DAYTIMES[(DAYTIMES.indexOf(daytime) + 1) % DAYTIMES.length]); if (k === 'KeyR' && state === 'drive') { const dir = car.path === down ? -1 : 1; car.place(car.s, undefined, dir); heading = dir; traffic.clearNear(car, 9); snap = true; } const radio = document.activeElement instanceof HTMLInputElement || all.open; if (state === 'title' && !radio && k === 'ArrowLeft') choose(pick - 1); if (state === 'title' && !radio && k === 'ArrowRight') choose(pick + 1); if (k === 'KeyM') sound.toggle(); if (k === 'KeyC' && state === 'drive') { inside = !inside; snap = true; } if (state === 'drive' && car.geared) { if (k === 'KeyG') { car.manual = !car.manual; localStorage.setItem('manual', car.manual ? '1' : ''); notice = 4; news = car.manual ? 'Manual shifting: E up, Q down' : 'Automatic shifting'; } if (k === 'KeyE') car.shiftBy(1); if (k === 'KeyQ') car.shiftBy(-1); } if (k === 'Escape' && state !== 'title') title(); };
+  input.onKey = (k) => { if (held()) return; if (k === 'KeyT') setDaytime(DAYTIMES[(DAYTIMES.indexOf(daytime) + 1) % DAYTIMES.length]); if (k === 'KeyR' && state === 'drive') { const dir = car.path === down ? -1 : 1; car.place(car.s, undefined, dir); heading = dir; traffic.clearNear(car, 9); snap = true; } const radio = document.activeElement instanceof HTMLInputElement || all.open; if (state === 'title' && !radio && k === 'ArrowLeft') choose(pick - 1); if (state === 'title' && !radio && k === 'ArrowRight') choose(pick + 1); if (k === 'KeyM') sound.toggle(); if (k === 'KeyC' && state === 'drive') sit(!inside); if (state === 'drive' && car.geared) { if (k === 'KeyG') { car.manual = !car.manual; localStorage.setItem('manual', car.manual ? '1' : ''); notice = 4; news = car.manual ? 'Manual shifting: E up, Q down' : 'Automatic shifting'; } if (k === 'KeyE') car.shiftBy(1); if (k === 'KeyQ') car.shiftBy(-1); } if (k === 'Escape' && state !== 'title') title(); };
 
   // Route line in the corner, north up.
   const box = (() => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of [up, down, foot]) for (let i = 0; i < p.n; i++) { a = Math.min(a, p.x(i)); b = Math.max(b, p.x(i)); c = Math.min(c, p.z(i)); d = Math.max(d, p.z(i)); } return { a, b, c, d }; })();
@@ -105,7 +107,6 @@ async function boot() {
   // Reaching the top is rewarded with a slow aerial pass of First World Hotel.
   const hotel = new THREE.Vector3(1604, 1735, -3890);
   const eye = new THREE.Vector3(), look = new THREE.Vector3(), tmp = new THREE.Vector3(), focus = new THREE.Vector3();
-  let inside = false;
   const camera = (dt: number) => {
     const along = Math.cos(angDiff(car.psi, car.path.at(car.s).psi)), slope = car.grade * along, v = Math.abs(car.vx);
     if (state === 'end') {
@@ -159,7 +160,7 @@ async function boot() {
     slow = raw > 0.024 && raw < 0.2 ? slow + raw : Math.max(0, slow - raw * 2); if (slow > 2.5 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.82); slow = 0; resize(); }
     requestAnimationFrame(frame);
   };
-  if (import.meta.env.DEV) Object.assign(window, { game: { set inside(v: boolean) { inside = v; }, setWeather, traffic, cars, setLevel, data, gate, strips, stripsDown, get struck() { return struck; }, setDaytime, model, ground, down, net, get heading() { return heading; }, get state() { return state; }, get car() { return car; }, choose, world, renderer, cam, tick, begin, jump, up, set auto(v: boolean) { auto = v; }, get ratio() { return ratio; }, render: () => renderer.render(world.scene, cam) } });
+  if (import.meta.env.DEV) Object.assign(window, { game: { set inside(v: boolean) { sit(v); }, setWeather, traffic, cars, setLevel, data, gate, strips, stripsDown, get struck() { return struck; }, setDaytime, model, ground, down, net, get heading() { return heading; }, get state() { return state; }, get car() { return car; }, choose, world, renderer, cam, tick, begin, jump, up, set auto(v: boolean) { auto = v; }, get ratio() { return ratio; }, render: () => renderer.render(world.scene, cam) } });
   const wanted = localStorage.getItem('daytime') as Daytime; const flow = localStorage.getItem('traffic') as Level; if (flow in LEVELS) level = flow; choose(pick); setLevel(level); setDaytime(DAYTIMES.includes(wanted) ? wanted : 'day'); const sky = localStorage.getItem('weather') as Weather; setWeather(sky in WEATHER ? sky : 'clear'); title(); world.fog.density = 0.0015; ($('gombak') as HTMLButtonElement).disabled = ($('full') as HTMLButtonElement).disabled = ($('summit') as HTMLButtonElement).disabled = ($('descend') as HTMLButtonElement).disabled = false; requestAnimationFrame(frame);
 }
 boot().catch((e) => { console.error(e); document.body.dataset.state = 'title'; $('lede').textContent = 'The game could not start. Check that your browser has WebGL (hardware acceleration) turned on, then reload.'; });

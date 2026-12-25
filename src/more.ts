@@ -133,6 +133,25 @@ const std = (color: string, roughness: number, metalness = 0) => new THREE.MeshS
 const box = (w: number, h: number, d: number, m: THREE.Material, [x, y, z]: P3) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.castShadow = true; return q; };
 
 const LOOKS: Look[] = [
+  { id: 'arteon', from: 'civic', rim: 'star', sill: 0.19, roof: 0.9, handle: [[9.95, 2.5], [12.1, 2.5]],
+    // Volkswagen Arteon R-Line: a long bonnet standing high at the nose, the roof peaking over the front seats and falling in one long arc down a liftback to a short lip, over wide rear shoulders.
+    cuts: [[2.28, 0.19, 0.19, 0.98], [2.345, 0.34, 0.34, 0.98], [2.36, 0.52, 0.53, 0.98], [2.335, 0.705, 0.715, 0.98], [2.19, 0.795, 0.795, 0.98], [1.86, 0.865, 0.855, 0.98], [1.44, 0.915, 0.9, 0.98], [0.98, 0.955, 0.93, 0.98], [0.5, 1.2, 0.945, 0.975], [0.1, 1.37, 0.955, 0.975], [-0.25, 1.435, 0.965, 0.975], [-0.6, 1.45, 0.975, 0.975],
+      [-1.0, 1.43, 0.99, 0.98], [-1.38, 1.365, 1.005, 0.99], [-1.74, 1.265, 1.02], [-2.05, 1.16, 1.03], [-2.26, 1.095, 1.03], [-2.42, 1.075, 1.0], [-2.47, 0.95, 0.93], [-2.49, 0.78, 0.76], [-2.505, 0.6, 0.6], [-2.5, 0.42, 0.42], [-2.44, 0.2, 0.2]],
+    side: (k) => { saloon(k, 7.7, 10.35, 13.9, 14.75, 7.35, 12.6); k.stroke('side', sp(k, [[7.75, 1.96], [10.8, 1.97], [13.9, 1.96], [14.7, 1.66]]), chrome, 4); // bright strip under the frameless windows
+      k.stroke('side', sp(k, [[4.3, 2.42], [7, 2.34], [10, 2.3], [13.5, 2.3], [17.2, 2.42]]), 'rgba(2,8,30,.3)', 7); k.stroke('side', sp(k, [[4.3, 2.36], [7, 2.28], [10, 2.24], [13.5, 2.24], [17.2, 2.36]]), 'rgba(190,215,255,.16)', 5); // the shoulder line, from lamp to lamp
+      k.fill(k.g, 'top', lid(k, 9.1, 11.7, 0.8), '#08090a'); k.glass('top', lid(k, 13.3, 16.25, 0.85)); k.stroke('top', lid(k, 13.15, 16.75, 0.95), seam, 3); k.fill(k.g, 'side', [[0.95, 0.25, 1], [-0.95, 0.25, 1], [-0.95, 0.1, 1], [0.95, 0.1, 1]], black); }, face: (k) => {
+    // bright bars across a wide grille running on into slim lamps, a line of light over them, and the R-Line's C-shaped corner intakes
+    grille(k, sym([[0, 0.692], [0.52, 0.685, 1], [0.5, 0.575, 1], [0.34, 0.53, 1], [0.36, 0.42, 1], [0.6, 0.405, 1], [0.64, 0.3, 1], [0.56, 0.235, 1], [0, 0.23]]), 'bars', [black, 5]);
+    for (const [y, w] of [[0.67, 0.5], [0.635, 0.495], [0.6, 0.48], [0.325, 0.6]]) k.stroke('nose', [[-w, y], [0, y + 0.004], [w, y]], chrome, 4); plate(k, 'nose', 0.425);
+    frontBar(k, 2.93, 5); headlamp(k, [[2.97, 1.05, 1], [3.02, 1.7], [3.22, 2.25], [4.15, 2.56, 1], [3.3, 2.7], [2.6, 2.58, 1], [2.52, 1.9], [2.58, 1.08, 1]], [[2.93, 1.05], [2.97, 1.7], [3.14, 2.2], [3.75, 2.5]], 6); eyes(k, [[2.74, 1.5], [2.77, 1.95]], 8);
+    for (const u of [2.82, 2.7]) k.wrap(k.g, [[u, 1.08], [u + 0.02, 1.3]], '', ['nose'], [chrome, 3], true); // the grille's bars carried into the lamps
+    both((s) => { k.fill(k.g, 'nose', [[0.67 * s, 0.45, 1], [0.86 * s, 0.44, 1], [0.87 * s, 0.26, 1], [0.69 * s, 0.245, 1]], black); k.stroke('nose', [[0.84 * s, 0.425], [0.705 * s, 0.42], [0.72 * s, 0.275], [0.85 * s, 0.275]], '#59616a', 4); }); band(k, 'nose', 0.215); k.fill(k.g, 'side', [[1.85, 0.215, 1], [2.4, 0.215, 1], [2.4, 0.1, 1], [1.85, 0.1, 1]], black);
+    // slim lamps round the corners, the plate below them, a black valance with a bright line and two trapezoid tail pipe trims
+    tail(k, [[17.5, 0.42, 1], [17.45, 1.5], [17.25, 2.1], [16.3, 2.42, 1], [17.25, 2.58], [18.0, 2.68, 1], [18.2, 2.1], [18.2, 0.46, 1]], [[17.86, 0.52], [17.82, 1.6], [17.62, 2.2], [16.95, 2.45]], '#7a0e15');
+    back(k, 'civic'); band(k, 'rear', 0.36); k.stroke('rear', [[-0.84, 0.375], [0, 0.385], [0.84, 0.375]], chrome, 3);
+    both((s) => { k.fill(k.g, 'rear', [[0.44 * s, 0.315, 1], [0.7 * s, 0.315, 1], [0.67 * s, 0.24, 1], [0.47 * s, 0.24, 1]], '#060707', [chrome, 5]); k.fill(k.g, 'rear', [[0.74 * s, 0.47, 1], [0.9 * s, 0.47, 1], [0.9 * s, 0.445, 1], [0.74 * s, 0.445, 1]], '#c2161c'); }); k.fill(k.g, 'side', [[-1.9, 0.24, 1], [-2.45, 0.36, 1], [-2.45, 0.1, 1], [-1.9, 0.1, 1]], black);
+    for (const v of ['nose', 'rear'] as const) { const [x, y] = k.at(v, 0, v === 'nose' ? 0.637 : 0.9); for (const [r, c] of [[19, chrome], [14, black]] as const) { k.g.fillStyle = c; k.g.beginPath(); k.g.arc(x, y, r, 0, 7); k.g.fill(); } } // a plain bright ring where the maker's badge sits: no logo is drawn
+  } },
   { id: 'tesla-3', from: 'civic', rim: 'forge', sill: 0.19, roof: 0.95, handle: [[9.9, 2.5], [12.0, 2.5]],
     // A short low nose, the screen well forward, one arc of roof peaking over the front seats and falling to a short high tail.
     cuts: [[2.2, 0.2, 0.2], [2.265, 0.33, 0.33], [2.28, 0.47, 0.48], [2.24, 0.6, 0.61], [2.08, 0.7, 0.7], [1.8, 0.79, 0.78], [1.45, 0.86, 0.84], [1.12, 0.92, 0.9], [0.62, 1.18, 0.92], [0.2, 1.36, 0.93], [-0.15, 1.425, 0.94], [-0.5, 1.441, 0.95], [-0.9, 1.42, 0.96], [-1.3, 1.35, 0.975], [-1.68, 1.24, 0.99], [-2, 1.13, 1], [-2.2, 1.075, 0.99], [-2.38, 1.07, 0.96], [-2.41, 0.93, 0.9], [-2.43, 0.76, 0.74], [-2.44, 0.58, 0.58], [-2.43, 0.4, 0.4], [-2.36, 0.24, 0.24]],
