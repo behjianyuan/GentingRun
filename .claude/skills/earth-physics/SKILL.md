@@ -31,6 +31,7 @@ The owner's rule: every movement follows real physics. Research the governing eq
 | Tyre | Fy = D sin(1.35 atan(Bα)) in a friction ellipse; μ falls 15% per doubling of load; μx = 1.2 μy | Pacejka, Tyre and Vehicle Dynamics |
 | Brakes | pedal can exceed grip; ABS holds 0.9 of peak; force split follows axle load (EBD) | UN R13-H |
 | ESC target | r = v·δ / (L(1 + v²/vch²)), within μg/v | van Zanten, SAE 950759 |
+| Braking in a bend | brake share of grip κ/√(κ² + tan²α) with ABS slip κ = 0.12; rear brakes select-low (twice the inside wheel's grip); ESC also limits sideslip | Pacejka ch. 4 combined slip; ABS slip 10-20% |
 | Yaw inertia | Iz = 0.92·m·a·b | dynamic-index rule (Milliken) |
 | CG height | 0.39 × roof height; 0.32 with a floor battery | NHTSA static stability factor t/2h |
 
@@ -70,6 +71,9 @@ The owner's rule: every movement follows real physics. Research the governing eq
 - **Research agents come back thin.** Textbooks and Car and Driver are paywalled or blocked to tools; expect half the figures to be "not found" and several to be second-hand. Ask for sources with each number and treat "unverified" as an estimate.
 - **Starting a test from a state no car is ever in.** Setting a car down mid-bend at full speed with its wheels straight made even the F1 car run 3.5 m wide (into the barrier, which then hid how wide). Enter below the target speed and build up, and remember the barrier clamps `lat` near 3.5 m.
 - **One slow or stuck scenario starves the other test files** and shows up as a timeout somewhere unrelated. Fix the failing test first, then re-run before chasing the timeout.
+- **Giving one force priority over another.** Braking kept nine tenths of the grip whatever the tyre's slip angle, so brake plus full lock slid the car up to 60 degrees sideways. A tyre's force points against the way its tread slides: under ABS at slip κ the braking share is κ/√(κ² + tan²α). When two demands share one tyre, split by the slip vector, never by priority.
+- **Stability control that watches yaw rate only.** A proportional yaw-rate controller settles with a small leftover yaw rate, and the slip angle integrates up over seconds. Real ESC also holds the sideslip angle; the target yaw rate here turns the car back along its path once the rear tyres are past their peak.
+- **Reading geometry as a slide.** On full lock at walking pace the car's middle travels about 20 degrees off its heading by geometry (atan(b/R)). Judge sliding by the rear axle's slip angle, or ignore body slip below 25 km/h.
 - **Scratch tests in `src/`** are picked up by `npx vitest run`. Name them `zz.*.test.ts` and delete them before committing.
 - **Long silences.** Say in a line what you are doing every few steps.
 

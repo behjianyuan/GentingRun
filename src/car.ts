@@ -19,6 +19,8 @@ const DRIVER = 75;
 const LONG = 1.2;
 /** Anti-lock brakes cycle the tyre around its peak and average about nine tenths of it (UN R13-H asks for at least 0.75); traction control, which only has to trim the engine, stays closer. */
 const ABS = 0.9, TC = 0.95;
+/** The wheel slip anti-lock brakes hold: brake force peaks between 10% and 20%. */
+const KAPPA = 0.12;
 /** Air density in kg/m³ at a height in metres, International Standard Atmosphere: ρ = 1.225 (1 − 2.25577e-5 h)^4.25588. */
 const air = (h: number) => 1.225 * (1 - 2.25577e-5 * clamp(h, 0, 5000)) ** 4.25588;
 /** Power an unblown petrol engine keeps at a height, SAE J1349: rated = CF × observed, CF = 1.18 (p0/p) √(T/T0) − 0.18. */
@@ -193,7 +195,12 @@ export class Car {
     const share = awd ? 0.45 : rwd ? 0 : 1; // part of the drive that goes to the front wheels
     // Brake force follows the load on each axle, as electronic brake distribution does: a fixed split overworks the unloaded rear tyres and spins the car when you brake in a bend.
     const nose = Fzf / (Fzf + Fzr);
-    const Fxf = clamp(drive * share - dir * bf * nose, -Fzf * MUX * ABS, Fzf * MUX * pull), Fxr = clamp(drive * (1 - share) - dir * bf * (1 - nose), -Fzr * MUX * 0.85, Fzr * MUX * (rwd || awd ? pull : 0.85)); // the rear is kept a step further from its limit, as brake distribution does, so the tail never locks first
+    // A tyre's force points against the way its tread slides over the road. Anti-lock brakes hold the wheel at a slip of KAPPA along its length; a tyre also running at a slip angle α slides tan α sideways, so only
+    // κ/√(κ² + tan²α) of its grip is left to slow the car and the rest holds it sideways (combined slip, Pacejka ch. 4). Running straight that is all of it; at 20 degrees of slip, a third. So braking hard in a slide gives the grip back to steering.
+    const sf = v > 0.5 ? Math.abs(Math.tan(Math.atan2(this.vy + A * this.r, v) - this.steer * (this.vx >= 0 ? 1 : -1))) : 0, sr = v > 0.5 ? Math.abs(this.vy - B * this.r) / v : 0, keep = (t: number) => KAPPA / Math.hypot(KAPPA, t);
+    // Select-low at the rear: both rear brakes get the pressure the more lightly loaded one can take, so in a bend the rear axle brakes with twice its inside wheel's grip and the tail stays planted.
+    const lean = M * Math.abs(this.ay) * H, inner = Math.max(0, Fzr - (2 * (1 - this.ch.split) * lean) / this.spec.track[1]);
+    const Fxf = clamp(drive * share - dir * bf * nose, -Fzf * MUX * ABS * keep(sf), Fzf * MUX * pull), Fxr = clamp(drive * (1 - share) - dir * bf * (1 - nose), -inner * MUX * 0.85 * keep(sr), Fzr * MUX * (rwd || awd ? pull : 0.85)); // the rear is kept a step further from its limit, as brake distribution does, so the tail never locks first
 
     let Fyf = 0, Fyr = 0, af = 0, ar = 0;
     if (v > 0.5) {
@@ -203,7 +210,7 @@ export class Car {
       // D is the grip of the axle's two tyres. Each grips a little less for its load the harder it is pressed, μ = μ0 (1 − k (Fz/Fz0 − 1)), and in a bend the body's lean moves dF = share · m·ay·h/track
       // from the inside tyre to the outside one; the outside gains less than the inside loses, so the pair holds μ0 (Fz (1 − k (Fz/2Fz0 − 1)) − 2k dF²/Fz0). That is why nose-heavy and tall cars push wide.
       const tyre = (al: number, Fz: number, Fx: number, dF: number, Fz0: number) => -Math.sqrt(Math.max(0.08, 1 - (Fx / (Fz * MUX)) ** 2)) * MU * (Fz * (1 - sens * (Fz / (2 * Fz0) - 1)) - (2 * sens * Math.min(dF, Fz / 2) ** 2) / Fz0) * Math.sin(1.35 * Math.atan(stiff * al));
-      const lean = M * Math.abs(this.ay) * H, wide = (this.spec.rear?.w ?? this.spec.tyre.w) / this.spec.tyre.w; // a wider rear tyre is less heavily loaded for its size
+      const wide = (this.spec.rear?.w ?? this.spec.tyre.w) / this.spec.tyre.w; // a wider rear tyre is less heavily loaded for its size
       Fyf = tyre(af, Fzf, Fxf, (this.ch.split * lean) / this.spec.track[0], W / 4); Fyr = tyre(ar, Fzr, Fxr, ((1 - this.ch.split) * lean) / this.spec.track[1], (W / 4) * wide);
     }
     this.slip = v > 3 ? clamp((Math.max(Math.abs(af), Math.abs(ar)) - 0.075) * 7, 0, 1) : 0;
@@ -212,8 +219,8 @@ export class Car {
     // it brakes one wheel to pull the car straight. That costs a little speed.
     const yawMax = hold / Math.max(v, 5), asked = clamp((this.vx * Math.tan(this.steer)) / (L * (1 + 0.0025 * v * v)), -yawMax, yawMax);
     // tail: how far the rear tyres are past their peak, 0 to 1. The further they are, the less turning the car is allowed, down to none.
-    const tail = (this.tail = clamp((Math.abs(ar) * stiff) / 1.8 - 1, 0, 1)), over = this.r - asked * (1 - tail), arm = this.spec.track[0] / 2;
-    const sliding = v > 8 && over * this.r > 0 && (tail > 0 || (Math.abs(over) > 0.1 && Math.abs(ar) > Math.abs(af))); // only ever against the spin, never with it
+    const tail = (this.tail = clamp((Math.abs(ar) * stiff) / 1.8 - 1, 0, 1)), over = this.r - asked * (1 - tail) - 2 * ar * tail, arm = this.spec.track[0] / 2;
+    const sliding = v > 5 && over * this.r > 0 && (tail > 0 || (Math.abs(over) > 0.1 && Math.abs(ar) > Math.abs(af))); // only ever against the spin, never with it
     const esc = sliding ? clamp(-over * 14 * IZ, -0.7 * load * MU * arm, 0.7 * load * MU * arm) : 0;
     const cs = Math.cos(this.steer), sn = Math.sin(this.steer);
     // Drag F = ½ ρ Cd A v², and rolling resistance of radial car tyres, f = 0.0136 + 0.4e-7 V² with V in km/h (Wong, Theory of Ground Vehicles).

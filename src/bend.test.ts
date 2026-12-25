@@ -47,3 +47,17 @@ test('holding a steering key turns the car through a right angle tightly, withou
     expect(Math.abs(c.z - z0), `${id} ${kmh} gas ${gas} width`).toBeLessThan(wide); expect(slide, `${id} ${kmh} gas ${gas} slide`).toBeLessThan(15);
   }
 });
+
+test('full brake and full lock held together: the car slows on a curve, steerable, without going sideways', () => {
+  // Brake-in-turn (ISO 7975) taken to both stops. Before brake force followed the tyre's slip direction, braking kept nine tenths of the grip whatever the slip angle: a Saga from 130 km/h ended 43 degrees sideways, from 160 km/h 60.
+  const pad = new Path(Array.from({ length: 900 }, (_, i) => [i * 4, 0, 0]).flat(), 4); pad.halfAt = () => 500; // open ground, no barriers
+  for (const id of ['saga', 'myvi', 'city', 'alphard', 's70', 'supra', 'tesla-3', 'f1-w17']) for (const kmh of [100, 130, 160]) {
+    const c = new Car(pad, CARS.find((q) => q.id === id)!); c.place(1800, 0); c.vx = kmh / 3.6; for (let k = 0; k < 120; k++) c.update(1 / 60, { throttle: c.kmh < kmh ? 0.7 : 0.1, brake: 0, steer: 0 });
+    const p0 = c.psi; let key = 0, br = 0, body = 0, rear = 0, t = 0;
+    for (; t < 12 && Math.hypot(c.vx, c.vy) > 0.5; t += 1 / 60) { key += clamp(1 - key, -6.5 / 60, 6.5 / 60); br += clamp(1 - br, -1, 3.5 / 60); c.update(1 / 60, { throttle: 0, brake: br, steer: key });
+      // Above 25 km/h only: slower than that the car is on full lock, where its middle travels 20 degrees off its heading by geometry alone. The rear axle has no such angle, so it is watched down to 10 km/h.
+      if (c.kmh > 25) body = Math.max(body, Math.abs(Math.atan2(c.vy, c.vx)) * 57.3); if (c.kmh > 10) rear = Math.max(rear, Math.abs(Math.atan2(c.vy - c.spec.wb * 0.6 * c.r, c.vx)) * 57.3); }
+    expect(body, `${id} ${kmh} body slip`).toBeLessThan(20); expect(rear, `${id} ${kmh} rear slip`).toBeLessThan(20); // about the slip angle at which these tyres grip hardest, 7 degrees for a Supra's and 14 for a Saga's
+    expect(Math.abs(c.psi - p0) * 57.3, `${id} ${kmh} heading`).toBeGreaterThan(80); expect(t, `${id} ${kmh} stops`).toBeLessThan(10); // it still turns: more than a right angle before it stops
+  }
+});
