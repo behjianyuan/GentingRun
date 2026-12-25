@@ -20,7 +20,7 @@ export interface Cockpit {
   hood?: { w: number; h: number; l: number; n?: number };
   /** The centre stack below the screen: its width, its outline from the side like the dashboard's, and its colour where that differs. */
   stack?: { w: number; line: Line; colour?: string };
-  vents: 'strip' | 'round' | 'rect' | 'tall'; /** Colour of the vents' rims. */ ventRing?: string;
+  vents: 'strip' | 'round' | 'rect' | 'tall' | 'pill'; /** Colour of the vents' rims. */ ventRing?: string;
   shift: 'stick' | 'lever' | 'stub' | 'dial' | 'none'; console: 'high' | 'normal' | 'low'; /** A grab handle for the passenger, a rotary controller behind the selector, the selector up on the dash, and the console's own colour. */ grab?: boolean; knob?: boolean; high?: boolean; tunnel?: string; /** A bridge with open storage under it. */ open?: boolean;
   /** Heating controls: three knobs, three large dials with displays, a row of buttons, or all on the screen. */ climate?: 'knobs' | 'dials' | 'buttons' | 'none';
   /** Stalks on the column, a hand brake, where the cupholders are, a tray for a phone ahead of the selector, a pop-up display over the instruments, a numbered plate, and a strip along the door tops ('paint' for the body's colour). */
@@ -64,6 +64,9 @@ export const COCKPITS: Record<string, Partial<Cockpit>> = {
   supra: { wheel: { spokes: 3, trim: SILVER, rim: '#0d0d0e' }, cluster: 'panel', dials: 1, glow: '#ff3b30', clusterInch: 8.8, screen: { kind: 'tablet', inch: 8.8 }, dash: { colour: K, band: '#0a0b0c', light: '#c9ced2', wrap: true, line: [[-0.3, 0.01], [-0.1, 0], [-0.01, 0.03], [0, 0.07], [0.02, 0.09], [0.02, 0.14], [0, 0.16], [0, 0.22], [-0.06, 0.3]] }, vents: 'rect', shift: 'stub', console: 'high', knob: true, seats: '#17181a', hood: { w: 0.32, h: 0.085, l: 0.2, n: 3 }, stack: { w: 0.24, line: [[-0.3, 0.09], [0.02, 0.09], [0.04, 0.2], [0.14, 0.36]] } },
   // Arteon R-Line after the 2021 facelift: instruments on a 10.25-inch screen, the 9.2-inch screen set high in the middle over a line of vents and a touch panel for the heating, a stub of a selector.
   arteon: { wheel: { spokes: 3, flat: true, trim: SILVER, rim: '#0d0d0e' }, cluster: 'panel', glow: '#6fb6ff', clusterInch: 10.25, screen: { kind: 'tablet', inch: 9.2, drop: 0.09 }, dash: { colour: K, band: '#8d9297', light: '#6fb6ff', line: [[-0.3, 0.02], [-0.08, 0], [0, 0.025], [0.01, 0.06], [0, 0.075], [0, 0.125], [0.02, 0.14], [0.02, 0.24], [-0.06, 0.3]] }, vents: 'strip', shift: 'stub', console: 'high', climate: 'buttons', door: '#8d9297', tunnel: '#101113', seats: '#1b1c1e', inserts: '#3a3d42', hood: { w: 0.4, h: 0.1, l: 0.22, n: 5 }, stack: { w: 0.26, line: [[-0.3, 0.13], [0.02, 0.14], [0.04, 0.28], [0.12, 0.44]] } },
+  // Saga Premium MC3, from photographs (carbase.my gallery, 2025): a 7-inch instrument screen and a 9-inch touchscreen under one sheet of glass, four pill-shaped vents with bright rims (the middle pair side by side under the screen),
+  // a patterned strip across the dash, the heating's buttons between two knobs, a flat-bottomed wheel, a selector on a boot in a low console, a hand brake, and grey fabric seats with paler centres.
+  saga: { brake: true, wheel: { spokes: 3, flat: true, trim: SILVER }, cluster: 'joined', glow: '#bfe0ff', clusterInch: 7, screen: { kind: 'tablet', inch: 9 }, dash: { colour: '#17181b', band: '#2b2d31', line: [[-0.3, 0.02], [-0.08, 0], [0, 0.03], [0.01, 0.07], [0.01, 0.13], [0.025, 0.145], [0.02, 0.24], [-0.06, 0.3]] }, vents: 'pill', ventRing: SILVER, climate: 'buttons', shift: 'lever', console: 'low', seats: '#232427', inserts: '#55585e', stack: { w: 0.22, line: [[-0.3, 0.14], [0.02, 0.15], [0.04, 0.3], [0.09, 0.54]] } },
 };
 /** Variants that share a cabin share a cockpit: the Mazda 3's two engines, and the plug-in T2. */
 export const cockpitKey = (id: string) => id.replace(/^mazda3-\d+-/, 'mazda3-').replace('jetour-t2-phev', 'jetour-t2');
@@ -109,7 +112,7 @@ function honeycomb() {
   return comb;
 }
 /** The maker's initial for the wheel's badge: a plain letter, or BMW's quartered roundel. */
-const initial = (id: string) => (/^(s70|x50|x70|ativa)/.test(id) ? 'P' : /^(civic|city|hrv)/.test(id) ? 'H' : /^(mazda|cx|mx)/.test(id) ? 'M' : /^almera/.test(id) ? 'N' : /^bmw/.test(id) ? '' : /^jetour/.test(id) ? 'J' : /^arteon/.test(id) ? 'V' : 'T');
+const initial = (id: string) => (/^(s70|x50|x70|ativa|saga)/.test(id) ? 'P' : /^(civic|city|hrv)/.test(id) ? 'H' : /^(mazda|cx|mx)/.test(id) ? 'M' : /^almera/.test(id) ? 'N' : /^bmw/.test(id) ? '' : /^jetour/.test(id) ? 'J' : /^arteon/.test(id) ? 'V' : 'T');
 const emblem = (id: string, colour?: string): Draw => (g, W) => {
   const c = W / 2; g.fillStyle = '#0c0d0e'; g.fillRect(0, 0, W, W); g.fillStyle = initial(id) ? colour ?? '#c9ced2' : '#0c0d0e'; g.beginPath(); g.arc(c, c, c * 0.92, 0, 7); g.fill();
   if (!initial(id)) { for (let q = 0; q < 4; q++) { g.fillStyle = q % 2 ? '#f2f4f5' : '#2a6fd6'; g.beginPath(); g.moveTo(c, c); g.arc(c, c, c * 0.62, (q * Math.PI) / 2, ((q + 1) * Math.PI) / 2); g.fill(); } g.strokeStyle = '#c9ced2'; g.lineWidth = W * 0.04; g.beginPath(); g.arc(c, c, c * 0.9, 0, 7); g.stroke(); return; }
@@ -139,9 +142,10 @@ export function cockpit(s: CarSpec, dashX: number, top: number): THREE.Object3D[
   if (strip) { const m = k.dash.mesh ? new THREE.MeshStandardMaterial({ map: honeycomb(), roughness: 0.5, metalness: 0.4 }) : std(k.dash.band ?? '#08090a', 0.45, k.dash.band ? 0.3 : 0); if (m.map) { m.map = m.map.clone(); m.map.repeat.set((W - 0.46) / 0.03, 1.4); } put(slab(0.012, 0.042, W - 0.46, m), fx(0.1) - 0.006, top - 0.1, 0); if (!k.dash.mesh && !k.bare) put(slab(0.014, 0.004, W - 0.5, slat), fx(0.1) - 0.007, top - 0.1, 0); }
   if (k.dash.light) put(slab(0.01, 0.006, W - 0.46, new THREE.MeshBasicMaterial({ color: k.dash.light, toneMapped: false })), fx(0.128) - 0.008, top - 0.128, 0);
   if (k.plate) put(slab(0.004, 0.016, 0.05, chrome), fx(0.1) - 0.014, top - 0.1, -(W / 2 - 0.34));
-  const ring = k.ventRing ? std(k.ventRing, 0.4) : chrome, inset = k.screen.kind === 'inset', mid = k.screen.inch * inch * 0.44 + 0.075;
+  const ring = k.ventRing ? std(k.ventRing, 0.4) : chrome, inset = k.screen.kind === 'inset', mid = k.vents === 'pill' ? 0.078 : k.screen.inch * inch * 0.44 + 0.075;
   if (k.vents !== 'strip') for (const z of [W / 2 - 0.3, mid, -mid, -(W / 2 - 0.3)]) { const vy = inset && Math.abs(z) === mid ? top - 0.05 : top - 0.1, vz = inset && Math.abs(z) === mid ? Math.sign(z) * 0.08 : z, face = fx(top - vy, vz);
     if (k.vents === 'tall') { put(slab(0.02, 0.13, 0.055, chrome), face - 0.002, top - 0.12, z); put(slab(0.02, 0.115, 0.042, black), face - 0.005, top - 0.12, z); for (const d of [-0.009, 0.009]) put(slab(0.022, 0.11, 0.004, slat), face - 0.006, top - 0.12, z + d); }
+    else if (k.vents === 'pill') { put(box(pad(0.02, 0.05, 0.14, 0.024), ring), face - 0.002, vy, vz); put(box(pad(0.02, 0.036, 0.126, 0.017), black), face - 0.005, vy, vz); for (const d of [-0.007, 0.007]) put(slab(0.022, 0.003, 0.11, slat), face - 0.006, vy + d, vz); }
     else if (k.vents === 'round') { knob(0.043, face - 0.008, top - 0.1, z, ring); put(slab(0.03, 0.006, 0.062, slat), face - 0.011, top - 0.1, z); put(slab(0.032, 0.016, 0.012, chrome), face - 0.012, top - 0.1, z); }
     else { if (k.ventRing) put(slab(0.02, 0.06, 0.13, ring), face - 0.002, vy, vz); put(slab(0.02, 0.05, 0.12, black), face - 0.004, vy, vz); for (const d of [-0.012, 0.012]) put(slab(0.022, 0.004, 0.114, slat), face - 0.005, vy + d, vz); put(slab(0.024, 0.03, 0.008, chrome), face - 0.006, vy, vz); }
   }

@@ -232,12 +232,22 @@ const vw: Make = (glow, at) => {
     T(g, '13:40', W * 0.44, H * 0.94, H * 0.05, INK); T(g, '24.5 °C', W * 0.56, H * 0.94, H * 0.05, INK);
   } };
 };
+/** Proton Saga MC3: a pale blue screen. A bowl-shaped panel with revs on an arc up its left edge, the speed in figures at the right, the car in the middle, and temperature, gear and fuel in a bar along the bottom. */
+const saga: Make = (glow) => {
+  const rev: Dial = { x: 0.4, y: 0.47, r: 0.4, a0: 125, a1: 235, max: 8000, major: 1000, minor: 500, every: 2, div: 1000, red: 6500, ink: '#f2f7fc', ring: glow, num: 0.13, at: 0.74 };
+  return { needles: [pin('tacho', rev, '#ffffff', 0.8, 1.03)], kmh: { x: 0.75, y: 0.42, h: 0.26, colour: '#fff' }, draw: (g, W, H) => {
+    shade(g, W, H, '#7fa9dc', '#2c5596'); poly(g, [W * 0.05, H * 0.16, W * 0.31, H * 0.16, W * 0.38, H * 0.3, W * 0.62, H * 0.3, W * 0.69, H * 0.16, W * 0.95, H * 0.16, W * 0.87, H * 0.76, W * 0.13, H * 0.76], 'rgba(255,255,255,.14)');
+    dial(g, W, H, rev); T(g, 'x1000rpm', W * 0.27, H * 0.6, H * 0.045, '#dbe8f5'); T(g, 'km/h', W * 0.75, H * 0.62, H * 0.05, '#dbe8f5'); side(g, W * 0.5, H * 0.7, W * 0.17, '#f4f7fa', 0.4); T(g, '13:00', W * 0.5, H * 0.09, H * 0.06, '#fff');
+    g.fillStyle = 'rgba(8,24,56,.55)'; g.fillRect(0, H * 0.82, W, H * 0.18); T(g, 'D', W * 0.5, H * 0.91, H * 0.11, '#fff', 'center', 700);
+    T(g, 'C', W * 0.06, H * 0.91, H * 0.05, '#fff'); segs(g, W * 0.085, H * 0.895, W * 0.16, H * 0.03, 8, 4, '#fff'); T(g, 'H', W * 0.265, H * 0.91, H * 0.05, '#fff'); T(g, 'E', W * 0.64, H * 0.91, H * 0.05, '#fff'); segs(g, W * 0.665, H * 0.895, W * 0.16, H * 0.03, 8, 6, '#fff'); T(g, 'F', W * 0.845, H * 0.91, H * 0.05, '#fff'); T(g, '404km', W * 0.92, H * 0.91, H * 0.045, '#dbe8f5');
+  } };
+};
 export const CLUSTER: Record<string, Make> = {
   s70, 'mazda3-sedan': mazda(260, 6500), 'mazda3-hatch': mazda(260, 6500), cx5: mazda(240, 6300), cx3, mx5,
   'civic-rs': honda({ accent: RED, top: 240, needle: '#ff5a4a', screen: [true, true] }), 'civic-ehev': honda({ accent: '#3d8bff', top: 240, power: true, needle: '#cfe6ff', screen: [true, true] }), 'civic-type-r': typeR,
   city: honda({ accent: RED, top: 220, needle: '#ff6a2a', screen: [false, false] }), hrv: honda({ accent: '#8fb4d9', top: 220, power: true, needle: '#ff6a2a', screen: [true, false] }),
   vios, almera, ativa, x70, x50, bmw330i: bmw, 'jetour-t1': jetourT1, 'jetour-t2': jetourT2, 'gr-yaris': yaris, supra,
-  arteon: vw,
+  arteon: vw, saga,
 };
 
 const PALETTE = ['#7a4fd6', '#2f9a5a', '#2f6fd6', '#d6622f', '#d6a52f', '#2fa8c6', '#c63f6f'];
@@ -364,9 +374,19 @@ const vwHome: Draw = (g, W, H) => {
   rr(g, W * 0.51, H * 0.54, W * 0.37, H * 0.35, H * 0.025, '#17324f'); T(g, 'Vehicle', W * 0.535, H * 0.6, H * 0.045, '#fff', 'left'); side(g, W * 0.695, H * 0.76, H * 0.36, '#cfd8e2', 0.15);
   for (let i = 0; i < 3; i++) dot(g, W * (0.43 + i * 0.03), H * 0.95, H * 0.012, i ? '#3a4a60' : '#fff');
 };
+/** Proton Saga MC3: tiles on a pale blue screen. A picture and the phone link over the car and its range, the radio in a tall tile at the right, and a row of shortcuts along the bottom. */
+const sagaHome: Draw = (g, W, H) => {
+  shade(g, W, H, '#a9c9ee', '#5f8ed0'); T(g, '12:58', W * 0.04, H * 0.075, H * 0.055, '#fff', 'left');
+  rr(g, W * 0.04, H * 0.14, W * 0.28, H * 0.33, H * 0.02, '#2f4d74'); poly(g, [W * 0.04, H * 0.44, W * 0.12, H * 0.3, W * 0.19, H * 0.38, W * 0.26, H * 0.27, W * 0.32, H * 0.36, W * 0.32, H * 0.47, W * 0.04, H * 0.47], '#557aa6'); T(g, 'Gallery', W * 0.06, H * 0.2, H * 0.045, '#fff', 'left');
+  rr(g, W * 0.335, H * 0.14, W * 0.29, H * 0.33, H * 0.02, '#4f7fbd'); T(g, 'Phone Link', W * 0.355, H * 0.2, H * 0.045, '#fff', 'left'); rr(g, W * 0.355, H * 0.34, W * 0.1, H * 0.08, H * 0.02, '#eaf2fb'); glyph(g, 'phone', W * 0.405, H * 0.385, H * 0.045, '#2f5f9f');
+  rr(g, W * 0.04, H * 0.5, W * 0.585, H * 0.31, H * 0.02, '#d5e4f5'); side(g, W * 0.2, H * 0.76, W * 0.24, '#fbfcfd', 0.4); T(g, 'Vehicle Setting', W * 0.6, H * 0.57, H * 0.045, '#1d3557', 'right'); T(g, 'Range: 404km', W * 0.6, H * 0.74, H * 0.04, '#3a557a', 'right');
+  rr(g, W * 0.64, H * 0.14, W * 0.32, H * 0.67, H * 0.02, '#24508f'); rr(g, W * 0.75, H * 0.22, W * 0.1, H * 0.17, H * 0.02, '#dfeaf7'); glyph(g, 'radio', W * 0.8, H * 0.305, H * 0.1, '#24508f'); T(g, 'FM 87.5', W * 0.66, H * 0.56, H * 0.05, '#fff', 'left');
+  for (let i = 0; i < 3; i++) { g.save(); g.translate(W * (0.72 + i * 0.08), H * 0.71); if (!i) g.scale(-1, 1); glyph(g, 'play', 0, 0, H * (i === 1 ? 0.055 : 0.04), '#fff'); g.restore(); }
+  ['radio', 'grid', 'play', 'note', 'phone', 'cam', 'home'].forEach((k, i) => glyph(g, k, W * (0.08 + i * 0.14), H * 0.915, H * 0.05, '#fff'));
+};
 export const CENTRE: Record<string, Face> = {
   s70: { draw: appGrid }, 'mazda3-sedan': { draw: mazdaList }, 'mazda3-hatch': { draw: mazdaList }, mx5: { draw: mazdaList }, cx3: { draw: mazdaWheel }, cx5: { draw: mazdaWheel },
   'civic-rs': { draw: hondaTiles('civic') }, 'civic-ehev': { draw: hondaTiles('civic') }, 'civic-type-r': { draw: hondaTiles('r') }, city: { draw: hondaTiles('city') }, hrv: { draw: hondaClock },
   vios: { draw: toyotaDial }, almera: { draw: nissan }, ativa: { draw: menu }, x70: { draw: cards }, x50: { draw: wave }, bmw330i: { draw: bmwMenu }, 'tesla-3': tesla(false), 'tesla-y': tesla(true),
-  'jetour-t1': { draw: jetour(true) }, 'jetour-t2': { draw: jetour(false) }, 'gr-yaris': { draw: twoTiles }, supra: { draw: supraTiles }, arteon: { draw: vwHome },
+  'jetour-t1': { draw: jetour(true) }, 'jetour-t2': { draw: jetour(false) }, 'gr-yaris': { draw: twoTiles }, supra: { draw: supraTiles }, arteon: { draw: vwHome }, saga: { draw: sagaHome },
 };

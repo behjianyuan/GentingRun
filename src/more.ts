@@ -19,7 +19,7 @@ interface Look {
   /** Metres the top of the tail is pushed out to stand it upright, and the front overhang's share of both overhangs. The cabin slides back by the spec's cab. */
   box?: number; nose?: number; /** 0 to 1: how far the nose is raised and the windscreen stood up, for a square-cut body. */ square?: number;
   face: (k: Sheet) => void; rim: Design['rim']; trim?: Design['trim']; pipes?: number; onePipe?: boolean; handles?: number; spoiler?: boolean;
-  parts?: (M: (p: P3) => P3, s: CarSpec) => THREE.Object3D[];
+  /** at: a point on a hand-drawn body's surface. */ parts?: (M: (p: P3) => P3, s: CarSpec, at?: (u: number, v: number) => P3) => THREE.Object3D[];
   /**
    * A silhouette drawn by hand from side-on photographs instead of stretched: for every row of the donor, where the centre line
    * runs [x, height], how high the belt line is there, and optionally the width (1 = the car's full width). The donor then only
@@ -39,7 +39,7 @@ function drawn(o: Look, d: Design, from: CarSpec, s: CarSpec): Design {
   const [mx, my, mz] = at(7.75, 2), fin = at(12.6, 0);
   return {
     key: o.id, rows, tail: d.tail, tailX, noseX, arch: R + 0.048, rim: o.rim, trim: o.trim ?? 'paint', pipes: o.pipes ?? 0, onePipe: o.onePipe, handles: o.handle!.map(([u, v]) => { const [x, y, z] = at(u, v); return { x, y, z }; }), mirror: [mx, my + 0.05, mz + 0.06], fin,
-    parts: o.parts && (() => ({ parts: o.parts!(W, s), glow: [] })), paint: (k) => { o.side!(k); k.warp = W; if (o.full) { k.faceOnly = true; d.paint(k, rows); k.faceOnly = false; } o.face(k); k.warp = undefined; },
+    parts: o.parts && (() => ({ parts: o.parts!(W, s, at), glow: [] })), paint: (k) => { o.side!(k); k.warp = W; if (o.full) { k.faceOnly = true; d.paint(k, rows); k.faceOnly = false; } o.face(k); k.warp = undefined; },
   };
 }
 function derive(o: Look): Design {
@@ -133,6 +133,29 @@ const std = (color: string, roughness: number, metalness = 0) => new THREE.MeshS
 const box = (w: number, h: number, d: number, m: THREE.Material, [x, y, z]: P3) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.castShadow = true; return q; };
 
 const LOOKS: Look[] = [
+  { id: 'saga', from: 'civic', rim: 'split', trim: 'black', sill: 0.2, flat: 0.8, handle: [[10.05, 2.55], [12.75, 2.55]], parts: bright,
+    // Proton Saga MC3, from side-on and three-quarter photographs (carbase.my, paultan.org): short and tall, three boxes. A stubby bonnet, an upright cabin under a nearly level roof, a waist that climbs to a high short boot with a small lip.
+    cuts: [[2.0, 0.2, 0.2], [2.06, 0.38, 0.38], [2.0725, 0.58, 0.59], [2.05, 0.78, 0.79], [1.95, 0.865, 0.865], [1.66, 0.925, 0.9], [1.3, 0.965, 0.92], [0.92, 1.0, 0.93], [0.56, 1.27, 0.93], [0.26, 1.45, 0.935], [-0.05, 1.51, 0.94], [-0.4, 1.525, 0.955],
+      [-0.78, 1.51, 0.975], [-1.1, 1.455, 1.0], [-1.36, 1.32, 1.035], [-1.58, 1.195, 1.07, 1.01], [-1.85, 1.165, 1.1, 1.03], [-2.25, 1.155, 1.1, 1.05], [-2.29, 1.0, 0.97, 1.05], [-2.305, 0.8, 0.78, 1.05], [-2.315, 0.62, 0.6, 1.05], [-2.3175, 0.43, 0.42, 1.05], [-2.25, 0.24, 0.24, 1.03]],
+    side: (k) => { saloon(k, 7.75, 10.6, 13.85, 13.95, 7.3, 13.3); k.stroke('side', sp(k, [[12.75, 1.2], [12.78, 1.93]]), '#0a0b0c', 11); // the fixed pane in the rear door
+      k.stroke('side', sp(k, [[4.6, 2.5], [8, 2.42], [11, 2.38], [14, 2.36], [17.3, 2.4]]), 'rgba(30,0,4,.3)', 6); k.stroke('side', sp(k, [[4.6, 2.45], [8, 2.37], [11, 2.33], [14, 2.31], [17.3, 2.35]]), 'rgba(255,200,200,.16)', 4); // the crease from lamp to lamp
+      k.stroke('side', [[0.82, 0.3], [-0.82, 0.3]], 'rgba(30,0,4,.4)', 4); // the top of the side skirt
+      k.glass('top', lid(k, 13.25, 15.2, 0.8)); k.stroke('top', lid(k, 15.55, 16.95, 0.93), seam, 3); }, face: (k) => {
+    // one black grille right across, running out under slim lamps, studded with upright pins; a bright bow strip dipping under a plain ring; the plate on the bumper and a black intake below
+    grille(k, sym([[0, 0.715], [0.47, 0.708, 1], [0.5, 0.628, 1], [0.84, 0.61, 1], [0.76, 0.545, 1], [0.5, 0.5, 1], [0, 0.495]]), 'plain', [black, 4]);
+    for (let z = -0.72; z < 0.73; z += 0.045) { if (Math.abs(z) < 0.43) k.stroke('nose', [[z, 0.692], [z, 0.652]], '#444b50', 4); if (Math.abs(z) > 0.12) k.stroke('nose', [[z + 0.022, 0.595], [z + 0.022, Math.abs(z) > 0.5 ? 0.565 : 0.535]], '#444b50', 4); }
+    k.stroke('nose', [[-0.8, 0.624], [-0.3, 0.618], [-0.15, 0.585], [0, 0.562], [0.15, 0.585], [0.3, 0.618], [0.8, 0.624]], chrome, 5);
+    { const [x, y] = k.at('nose', 0, 0.647); for (const [r, c] of [[17, chrome], [12, black]] as const) { k.g.fillStyle = c; k.g.beginPath(); k.g.arc(x, y, r, 0, 7); k.g.fill(); } } // a plain bright ring where the maker's badge sits: no logo is drawn
+    headlamp(k, [[3.0, 1.02, 1], [3.05, 1.7], [3.22, 2.25], [3.95, 2.55, 1], [3.28, 2.68], [2.5, 2.56, 1], [2.38, 1.9], [2.52, 1.04, 1]], [[2.58, 1.15], [2.46, 1.9], [2.58, 2.4], [3.15, 2.57]], 5); eyes(k, [[2.76, 1.6]], 9);
+    plate(k, 'nose', 0.37); grille(k, sym([[0, 0.33], [0.5, 0.33, 1], [0.56, 0.27, 1], [0.5, 0.215, 1], [0, 0.215]]), 'bars');
+    both((s) => { k.fill(k.g, 'nose', [[0.62 * s, 0.39, 1], [0.86 * s, 0.4, 1], [0.87 * s, 0.26, 1], [0.66 * s, 0.245, 1]], black); for (const y of [0.35, 0.305]) k.stroke('nose', [[0.67 * s, y], [0.84 * s, y + 0.005]], '#4a5156', 4); }); band(k, 'nose', 0.2); k.fill(k.g, 'side', [[1.65, 0.2, 1], [2.2, 0.2, 1], [2.2, 0.1, 1], [1.65, 0.1, 1]], black);
+    // a slim black bar across the boot lid with a line of light in it, small smoked lamps at its ends, the plate under it, and a black lower bumper with a reflector at each corner
+    k.wrap(k.g, [[17.5, 0, 1], [17.5, 1.0, 1], [18.1, 1.0, 1], [18.1, 0, 1]], black, ['rear']);
+    tail(k, [[17.52, 0.92, 1], [17.5, 1.6], [17.42, 2.15], [17.1, 2.42, 1], [17.55, 2.56], [18.12, 2.6, 1], [18.2, 2.0], [18.14, 0.94, 1]], [[17.82, 1.05], [17.8, 1.7], [17.72, 2.25], [17.45, 2.44]], '#7a0e15');
+    for (const g of [k.g, k.e]) k.wrap(g, [[17.8, 0], [17.8, 1.05]], '', ['rear'], [g === k.g ? '#e0222a' : '#fff', 3], true);
+    back(k, 'civic'); band(k, 'rear', 0.4); k.fill(k.g, 'side', [[-1.62, 0.26, 1], [-2.45, 0.4, 1], [-2.45, 0.1, 1], [-1.62, 0.1, 1]], black);
+    both((s) => k.fill(k.g, 'rear', [[0.6 * s, 0.445, 1], [0.84 * s, 0.445, 1], [0.84 * s, 0.42, 1], [0.6 * s, 0.42, 1]], '#c2161c'));
+  } },
   { id: 'arteon', from: 'civic', rim: 'star', sill: 0.19, roof: 0.9, handle: [[9.95, 2.5], [12.1, 2.5]],
     // Volkswagen Arteon R-Line: a long bonnet standing high at the nose, the roof peaking over the front seats and falling in one long arc down a liftback to a short lip, over wide rear shoulders.
     cuts: [[2.28, 0.19, 0.19, 0.98], [2.345, 0.34, 0.34, 0.98], [2.36, 0.52, 0.53, 0.98], [2.335, 0.705, 0.715, 0.98], [2.19, 0.795, 0.795, 0.98], [1.86, 0.865, 0.855, 0.98], [1.44, 0.915, 0.9, 0.98], [0.98, 0.955, 0.93, 0.98], [0.5, 1.2, 0.945, 0.975], [0.1, 1.37, 0.955, 0.975], [-0.25, 1.435, 0.965, 0.975], [-0.6, 1.45, 0.975, 0.975],
@@ -264,6 +287,10 @@ function kit(_: (p: P3) => P3, s: CarSpec) {
   const out: THREE.Object3D[] = spare ? [slab(0.36, 0.13, 0.17, paint, -2.33), slab(0.2, 0.07, 0.02, dark, -2.53)] : [], step = s.wb - 2 * (tyreRadius(s.tyre) + 0.22);
   for (const z of [1, -1]) { if (spare) out.push(box(step, 0.035, 0.17, dark, [0, 0.335, z * (s.w / 2 - 0.02)])); out.push(box(2.0, 0.03, 0.045, dark, [-0.85, top + 0.033, z * 0.74])); for (const x of [0.05, -0.85, -1.75]) out.push(box(0.12, 0.05, 0.04, dark, [x, top + 0.007, z * 0.74])); }
   return out;
+}
+/** A bright strip along each door handle. */
+function bright(_: (p: P3) => P3, __: CarSpec, at?: (u: number, v: number) => P3) {
+  const m = std('#d3d7da', 0.2, 0.9); return [[10.05, 2.55], [12.75, 2.55]].flatMap(([u, v]) => { const [x, y, z] = at!(u, v); return [1, -1].map((q) => box(0.17, 0.009, 0.036, m, [x, y + 0.004, q * z])); });
 }
 /** A tall wing on two stands. */
 function wing(M: (p: P3) => P3, s: CarSpec) {
