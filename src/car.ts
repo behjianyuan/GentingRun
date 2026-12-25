@@ -39,6 +39,8 @@ export class Car {
   private shift = 0; private sinceShift = 9;
   /** What the gearbox believes the driver wants: it follows the pedal up at once but lets go slowly, so a lift for a bend does not send the revs down and back up again. */
   private demand = 0;
+  /** The pedal a moment ago, and the seconds since it last went further down. */
+  private foot = 0; private settled = 9;
   /** Turbo boost, 0 to 1, and a hybrid's battery charge, 0 to 1. */
   private boost = 0; soc = 0.7;
   /** True while the gearbox is between gears and the engine is not pulling. */
@@ -64,7 +66,7 @@ export class Car {
     lat ??= -1.8 * dir;
     const pl = this.path.plaza; if (pl && s > pl.from - 25 && s < pl.to + 5) lat = this.path.laneCentre(lat);
     const p = this.path.at(s);
-    Object.assign(this, { s, lat, psi: dir > 0 ? p.psi : p.psi + Math.PI, x: p.x - Math.sin(p.psi) * lat, z: p.z + Math.cos(p.psi) * lat, y: p.y, grade: p.grade, vx: 0, vy: 0, r: 0, steer: 0, ax: 0, ay: 0, gear: 1, rpm: IDLE, reverse: false, slip: 0, impact: 0, demand: 0, boost: 0, soc: 0.7 });
+    Object.assign(this, { s, lat, psi: dir > 0 ? p.psi : p.psi + Math.PI, x: p.x - Math.sin(p.psi) * lat, z: p.z + Math.cos(p.psi) * lat, y: p.y, grade: p.grade, vx: 0, vy: 0, r: 0, steer: 0, ax: 0, ay: 0, gear: 1, rpm: IDLE, reverse: false, slip: 0, impact: 0, demand: 0, foot: 0, settled: 9, boost: 0, soc: 0.7 });
   }
   get kmh() { return Math.abs(this.vx) * 3.6; }
 
@@ -77,6 +79,7 @@ export class Car {
   /** Updates rpm and gear; returns the overall ratio from engine to wheels. */
   private gearbox(dt: number, th: number, br: number) {
     const c = this.spec, wheel = (Math.abs(this.vx) / this.rw) * 9.549, pedal = th; this.sinceShift += dt; this.shift = Math.max(0, this.shift - dt);
+    this.settled = pedal > this.foot ? 0 : this.settled + dt; this.foot = pedal;
     // A geared box holds its gear under braking, lets go very slowly when coasting, and forgets once the car has all but stopped.
     const fall = c.box === 'cvt' || c.box === 'ev' ? 1 : br > 0.05 ? 0 : pedal < 0.05 ? 0.08 : 0.28;
     th = this.demand = Math.abs(this.vx) < 2 ? pedal : Math.max(pedal, this.demand - dt * fall);
@@ -97,7 +100,9 @@ export class Car {
       const up = Math.min(c.redline - 250, 1900 + th * (c.redline - 2150) + Math.max(0, this.grade * this.dir) * 9000); // holds low gears on the climb
       const t = c.box === 'dct' ? 0.08 : 0.2, down = Math.min(up, 1900 + pedal * (c.redline - 2150)) * 0.86; // going down a gear answers the pedal itself
       if (n < g.length && now > up) { this.gear++; this.sinceShift = 0; this.shift = t; }
-      else if (n > 1 && ((now * g[n - 2]) / g[n - 1] < down || now < 1200)) {
+      // A pedal takes a moment to reach the floor. Answering it half way down would drop one gear and then lock the box out of the right one, so a box that can kick down first sees where the foot stops
+      // (0.06 s is longer than a frame, and the pedal only moves once a frame). An engine about to labour does not wait.
+      else if (n > 1 && (now < 1200 || ((now * g[n - 2]) / g[n - 1] < down && (!c.kickdown || pedal >= 1 || this.settled > 0.06)))) {
         // Kickdown: with the pedal floored the box thinks for a moment, then goes straight to the lowest gear that will take the revs.
         let to = n - 1; if (c.kickdown && pedal > 0.85) while (to > 1 && wheel * g[to - 2] * c.final < down) to--;
         this.shift = n - to > 1 ? c.kickdown! : t; this.gear = to; this.sinceShift = 0;
