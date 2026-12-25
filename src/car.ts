@@ -39,7 +39,7 @@ export class Car {
   private shift = 0; private sinceShift = 9;
   /** What the gearbox believes the driver wants: it follows the pedal up at once but lets go slowly, so a lift for a bend does not send the revs down and back up again. */
   private demand = 0;
-  /** Turbo boost (on an unblown engine, how far it has answered the pedal), 0 to 1, and a hybrid's battery charge, 0 to 1. */
+  /** Turbo boost, 0 to 1, and a hybrid's battery charge, 0 to 1. */
   private boost = 0; soc = 0.7;
   /** True while the gearbox is between gears and the engine is not pulling. */
   get shifting() { return this.shift > 0; }
@@ -129,12 +129,14 @@ export class Car {
 
     // Below the converter's coupling speed the engine sits higher in its rev range than the wheels alone would allow.
     const engine = this.spec.box === 'ev' ? v / this.rw * 9.549 * ratio : Math.max(this.rpm, 1500);
-    // An engine cannot give its full torque the instant the pedal goes down. Without boost a turbo has only what its size would make unblown, about 75 Nm a litre,
-    // so a small engine tuned hard has the deepest hole and the biggest surge; boost builds slowly at first, then all at once. An unblown engine only has to fill its lungs.
+    // An unblown engine answers the pedal at once and builds with its revs. A turbo off boost has only what its size would make unblown, about 55 Nm a litre at these revs,
+    // so a small engine tuned hard has the deepest hole and the biggest surge. Boost takes its `turbo` seconds to arrive and does nearly all its work at the end, so it lands as a kick.
     const { turbo, hybrid } = this.spec; let puff = 1, gain = eff, hp = this.spec.hp;
     if (this.spec.box !== 'ev') {
-      this.boost += (th - this.boost) * Math.min(1, dt / ((turbo ?? 0.2) * (this.rpm < this.spec.nmFrom + 400 ? 1.7 : 1)));
-      const off = turbo ? Math.min(0.7, (75 * parseFloat(this.spec.engine)) / this.spec.nm) : 0.7; puff = off + (1 - off) * Math.min(1, this.boost / Math.max(th, 0.05)) ** 2;
+      if (turbo) {
+        const spool = dt / (turbo * (this.rpm < this.spec.nmFrom + 800 ? 1.7 : 1)); if (this.shift <= 0) this.boost += clamp(th - this.boost, -spool, spool); // no exhaust to spin it while the gearbox is between gears
+        const off = Math.min(0.7, (55 * parseFloat(this.spec.engine)) / this.spec.nm); puff = off + (1 - off) * Math.min(1, this.boost / Math.max(th, 0.05)) ** 3;
+      }
       if (this.geared && !this.reverse) puff *= 0.6 + 0.4 * Math.min(1, v / 3); // the clutch or converter slips until the car is rolling, and some of the torque goes into spinning the engine up
     }
     // A hybrid pulls away on its motor, full torque from rest, until the motor meets its power limit. From half the join speed the battery's help fades and the engine carries the car. A flat battery leaves the engine alone.

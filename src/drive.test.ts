@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { autopilot, BARRIER, Car } from './car';
 import { CARS } from './cars';
+import { GAS } from './input';
 import { Path, plazaAt } from './path';
 import { rumbleStrips, strikes } from './rumble';
 import { TollGate } from './toll';
@@ -35,11 +36,16 @@ describe.each(CARS)('$name $variant', (spec) => {
   });
 });
 it('each kind of engine pulls away in its own way', () => {
-  /** Seconds to 30, 60 and 100 km/h from rest, and the pull in g around 0.3 s and 1.3 s. */
-  const go = (id: string) => { const c = new Car(line(0), CARS.find((q) => q.id === id)!), v: number[] = [0]; c.place(4, 0); while (c.kmh < 100) { c.update(1 / 60, flatOut); v.push(c.vx); } const to = (k: number) => v.findIndex((q) => q * 3.6 >= k) / 60, g = (t: number) => (v[t * 60 + 6] - v[t * 60 - 6]) / 0.2 / 9.81; return { t30: to(30), late: 1 - to(60) / to(100), soft: g(0.3), hard: g(1.3) }; };
+  /** Seconds to 30, 60 and 100 km/h from rest, and the pull in g around 0.3, 1.0 and 1.3 s, with the pedal pressed as the game presses it. */
+  const go = (id: string) => { const c = new Car(line(0), CARS.find((q) => q.id === id)!), v: number[] = [0]; c.place(4, 0); while (c.kmh < 100) { c.update(1 / 60, { ...flatOut, throttle: Math.min(1, (v.length / 60) * GAS) }); v.push(c.vx); } const to = (k: number) => v.findIndex((q) => q * 3.6 >= k) / 60, g = (t: number) => (v[Math.round(t * 60) + 6] - v[Math.round(t * 60) - 6]) / 0.2 / 9.81; return { t30: to(30), late: 1 - to(60) / to(100), soft: g(0.3), mid: g(1), hard: g(1.3) }; };
   // A hybrid's motor beats a petrol car of much the same 0-100 to 30 km/h, at full pull from the first moment.
-  for (const [h, p] of [['civic-ehev', 'civic-rs'], ['hrv', 'mazda3-20-sedan'], ['jetour-t2-phev', 'jetour-t2']]) { const a = go(h), b = go(p); expect(a.t30, h).toBeLessThan(b.t30 * 0.88); expect(a.soft, h).toBeGreaterThan(b.soft * 1.6); expect(a.soft, h).toBeGreaterThan(a.hard * 0.95); }
+  for (const [h, p] of [['civic-ehev', 'civic-rs'], ['hrv', 'mazda3-20-sedan'], ['jetour-t2-phev', 'jetour-t2']]) { const a = go(h), b = go(p); expect(a.t30, h).toBeLessThan(b.t30 * 0.88); expect(a.soft, h).toBeGreaterThan(b.soft * 1.5); expect(a.soft, h).toBeGreaterThan(a.hard * 0.95); }
   for (const [h, p] of [['civic-ehev', 'civic-rs'], ['hrv', 'mazda3-20-sedan']]) expect(go(h).late, h).toBeGreaterThan(go(p).late); // and then tapers, so more of the run is spent above 60
+  // From rest an unblown engine is there almost at once, while a turbo makes the driver wait for it.
+  const petrol = CARS.filter((q) => q.box !== 'ev'); for (const c of petrol) { const a = go(c.id); if (c.turbo) expect(a.soft / a.mid, c.id).toBeLessThan(0.4); else expect(a.soft / a.mid, c.id).toBeGreaterThan(0.6); }
+  /** Seconds from flooring the pedal at a steady 50 km/h to 80% of the best pull of the next 2.5 s. Second gear is held by hand, so a kickdown pause cannot pass for turbo lag. */
+  const stab = (spec: (typeof CARS)[number]) => { const c = new Car(line(0), spec), a: number[] = []; c.place(4, 0); c.vx = 50 / 3.6; c.manual = true; c.gear = c.geared ? 2 : 1; const hold = () => Math.max(0.06, Math.min(1, 0.1 + (50 / 3.6 - c.vx) * 2)); run(c, 8, () => ({ ...flatOut, throttle: hold() })); const p = hold(); for (let i = 1; i <= 150; i++) { const v = c.vx; c.update(1 / 60, { ...flatOut, throttle: Math.min(1, p + (i / 60) * GAS) }); a.push(c.vx - v); } return (a.findIndex((q) => q >= Math.max(...a) * 0.8) + 1) / 60; };
+  for (const c of petrol) if (c.turbo) expect(stab(c), c.id).toBeGreaterThan(0.33); else expect(stab(c), c.id).toBeLessThan(0.15);
   // A turbo is soft, then surges, the big ones hardest; an unblown engine builds gently; a battery car is all there at once.
   for (const c of CARS.filter((q) => q.turbo)) { const a = go(c.id); expect(a.soft, c.id).toBeLessThan(a.hard * 0.72); }
   const surge = (id: string) => { const a = go(id); return a.hard - a.soft; }; for (const big of ['civic-type-r', 'gr-yaris', 'supra', 'bmw330i', 'arteon']) for (const small of ['almera', 'ativa', 'city', 'vios']) expect(surge(big), `${big} ${small}`).toBeGreaterThan(surge(small) * 1.5);
